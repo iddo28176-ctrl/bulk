@@ -2,9 +2,9 @@ import Link from "next/link";
 import { getUser } from "@/lib/auth";
 import { getBoard } from "@/lib/stats";
 import { getWorkouts } from "@/lib/workouts";
-import Nav from "@/components/Nav";
 import WorkoutCard, { type Person } from "@/components/WorkoutCard";
 import NewWorkoutForm from "@/components/NewWorkoutForm";
+import { HideIfRemoved } from "@/components/WorkoutDelete";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,6 @@ export default async function WorkoutsPage() {
           </Link>
         )}
       </header>
-      <Nav active="workouts" upcoming={upcoming.length} />
 
       {user && (
         <details className="card post-box" open={upcoming.length === 0}>
@@ -46,7 +45,9 @@ export default async function WorkoutsPage() {
         ) : (
           <div className="workout-list">
             {upcoming.map((w) => (
-              <WorkoutCard key={w.id} w={w} people={people} meId={user?.id} />
+              <HideIfRemoved key={w.id} id={w.id}>
+                <WorkoutCard w={w} people={people} meId={user?.id} />
+              </HideIfRemoved>
             ))}
           </div>
         )}
@@ -57,7 +58,9 @@ export default async function WorkoutsPage() {
           <h2>Past workouts</h2>
           <div className="workout-list">
             {past.map((w) => (
-              <WorkoutCard key={w.id} w={w} people={people} meId={user?.id} />
+              <HideIfRemoved key={w.id} id={w.id}>
+                <WorkoutCard w={w} people={people} meId={user?.id} />
+              </HideIfRemoved>
             ))}
           </div>
         </section>

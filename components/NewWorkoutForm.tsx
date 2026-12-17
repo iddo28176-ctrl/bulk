@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { createWorkout } from "@/app/actions";
+import { Button } from "./ui/Button";
 
 const IDEAS = ["Push day 💥", "Leg day (no skipping) 🦵", "Back & biceps", "Full body blast", "Morning run 🏃", "Beach workout 🏖️"];
 
@@ -68,9 +69,9 @@ export default function NewWorkoutForm() {
       </div>
       <input type="hidden" name="starts_at" value={iso} />
       {state?.error && <p className="err">{state.error}</p>}
-      <button className="btn" disabled={pending || !iso}>
-        {pending ? "Posting…" : "Post workout"}
-      </button>
+      <Button type="submit" busy={pending} disabled={!iso} busyLabel="Posting…">
+        Post workout
+      </Button>
     </form>
   );
 }

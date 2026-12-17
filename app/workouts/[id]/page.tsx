@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { getBoard } from "@/lib/stats";
 import { getWorkout, isPast, RSVP_OPTIONS, whenLabel, dateBadge } from "@/lib/workouts";
-import { deleteWorkout } from "@/app/actions";
-import Nav from "@/components/Nav";
+import { DeleteWorkoutButton } from "@/components/WorkoutDelete";
 import Avatar from "@/components/Avatar";
 import BulkFigure from "@/components/BulkFigure";
 import RsvpButtons from "@/components/RsvpButtons";
@@ -35,7 +34,6 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
           </h1>
         </Link>
       </header>
-      <Nav active="workouts" />
       <p className="crumbs">
         <Link href="/workouts">← All workouts</Link>
       </p>
@@ -57,7 +55,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
               <Link href={`/u/${host.username}`} className="plain host-line">
                 <Avatar name={host.name} color={host.color} url={host.avatarUrl} size={24} />
                 <span>
-                  Posted by <strong style={{ color: host.color }}>{host.name}</strong>
+                  Posted by <strong>{host.name}</strong>
                 </span>
               </Link>
             )}
@@ -83,7 +81,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
             {goingPeople.map((p) => (
               <Link key={p.id} href={`/u/${p.username}`} className="plain lineup-item">
                 <BulkFigure style={p.figure} weightKg={p.current} heightCm={p.heightCm} size={150} />
-                <span className="lineup-name" style={{ color: p.color }}>
+                <span className="lineup-name">
                   {p.name}
                 </span>
               </Link>
@@ -111,7 +109,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
                       <li key={r.userId}>
                         <Link href={`/u/${p.username}`} className="plain who-link">
                           <Avatar name={p.name} color={p.color} url={p.avatarUrl} size={28} />
-                          <span style={{ color: p.color }}>{p.name}</span>
+                          <span>{p.name}</span>
                           {r.userId === w.hostId && <span className="host-tag">host</span>}
                         </Link>
                       </li>
@@ -125,14 +123,9 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
       </div>
 
       {user?.id === w.hostId && (
-        <details className="center confirm-delete">
-          <summary className="ghost small">🗑 Delete this workout</summary>
-          <form action={deleteWorkout}>
-            <input type="hidden" name="id" value={w.id} />
-            <span className="muted small-text">This removes it for everyone. </span>
-            <button className="btn btn-danger small">Yes, delete it</button>
-          </form>
-        </details>
+        <div className="center">
+          <DeleteWorkoutButton id={w.id} title={w.title} />
+        </div>
       )}
     </main>
   );

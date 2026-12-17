@@ -2,9 +2,10 @@ import Link from "next/link";
 import { getUser } from "@/lib/auth";
 import { getBoard, PODIUM_POINTS, type Lifter } from "@/lib/stats";
 import { getWorkouts } from "@/lib/workouts";
-import Nav from "@/components/Nav";
 import WorkoutCard from "@/components/WorkoutCard";
-import { deleteWeighIn } from "./actions";
+import { HideIfRemoved } from "@/components/WorkoutDelete";
+import WeighInHistory from "@/components/WeighInHistory";
+import { CardPending } from "@/components/ui/LinkPending";
 import WeightChart from "@/components/WeightChart";
 import LogForm from "@/components/LogForm";
 import Avatar from "@/components/Avatar";
@@ -46,7 +47,7 @@ export default async function Home() {
           <Link href="/settings" className="me-chip" title="Profile settings">
             <Avatar name={me.name} color={me.color} url={me.avatarUrl} size={34} />
             <span>{me.name}</span>
-            <RankBadge rank={me.allTimeRank} />
+            <span className="chip-rank"><RankBadge rank={me.allTimeRank} /></span>
             <ScoreChip score={me.score} crowns={0} />
             <span className="gear" aria-hidden>⚙️</span>
           </Link>
@@ -56,7 +57,6 @@ export default async function Home() {
           </Link>
         )}
       </header>
-      <Nav active="board" upcoming={upcoming.length} />
 
       {leader && leader.weekGain! > 0 && (
         <Link href={`/u/${leader.username}`} className="plain">
@@ -66,13 +66,16 @@ export default async function Home() {
               <span className="crown">👑</span>
             </div>
             <div className="champ-text">
-              <div className="label">Leading this week · +{PODIUM_POINTS[0]} pts on Saturday</div>
-              <div className="champ-name" style={{ color: leader.color }}>
+              <div className="label">Leading this week</div>
+              <div className="champ-name">
                 {leader.name} <RankBadge rank={leader.allTimeRank} />
               </div>
               {leader.bio && <div className="muted small-text ellipsis">“{leader.bio}”</div>}
             </div>
-            <div className="champ-num">{fmt(leader.weekGain)}</div>
+            <div className="champ-num">
+              {fmt(leader.weekGain)}
+              <small>+{PODIUM_POINTS[0]} pts if it holds</small>
+            </div>
           </section>
         </Link>
       )}
@@ -99,10 +102,12 @@ export default async function Home() {
           <h2>
             Next workout
             <Link href="/workouts" className="h2-link">
-              {upcoming.length > 1 ? `+${upcoming.length - 1} more →` : "All →"}
+              {upcoming.length > 1 ? `See all ${upcoming.length}` : "See all"}
             </Link>
           </h2>
-          <WorkoutCard w={nextWorkout} people={new Map(lifters.map((l) => [l.id, l]))} meId={user?.id} />
+          <HideIfRemoved id={nextWorkout.id}>
+            <WorkoutCard w={nextWorkout} people={new Map(lifters.map((l) => [l.id, l]))} meId={user?.id} />
+          </HideIfRemoved>
         </section>
       )}
 
@@ -132,6 +137,7 @@ export default async function Home() {
               .sort((x, y) => (x.allTimeRank ?? 99) - (y.allTimeRank ?? 99))
               .map((l) => (
                 <Link key={l.id} href={`/u/${l.username}`} className="plain lineup-item">
+                  <CardPending />
                   <BulkFigure
                     style={l.figure}
                     weightKg={l.current}
@@ -140,7 +146,7 @@ export default async function Home() {
                     crown={leader?.id === l.id && (leader.weekGain ?? 0) > 0}
                     title={`${l.name}, ${l.current?.toFixed(1)} kg`}
                   />
-                  <span className="lineup-name" style={{ color: l.color }}>
+                  <span className="lineup-name">
                     {l.name}
                   </span>
                   <span className="lineup-sub">
@@ -151,7 +157,7 @@ export default async function Home() {
           </div>
           {me && (
             <p className="muted small-text">
-              Shaped by your height and weight. <Link href="/settings#figure">Customize yours →</Link>
+              Shaped by your height and weight. <Link href="/settings#figure">Customize yours</Link>
             </p>
           )}
         </section>
@@ -200,7 +206,7 @@ export default async function Home() {
                     </span>
                     <Link href={`/u/${champ.username}`} className="plain who-link">
                       <Avatar name={champ.name} color={champ.color} url={champ.avatarUrl} size={24} />
-                      <span style={{ color: champ.color }}>{champ.name}</span>
+                      <span>{champ.name}</span>
                     </Link>
                     <span className="val">{fmt(w.podium[0].gain)}</span>
                   </li>
@@ -211,23 +217,10 @@ export default async function Home() {
         </section>
       </div>
 
-      {me && me.points.length > 0 && (
+      {me && (
         <section className="card">
           <h2>My weigh-ins</h2>
-          <ul className="history">
-            {[...me.points].reverse().slice(0, 30).map((p) => (
-              <li key={p.date}>
-                <span>{p.date}</span>
-                <strong>{p.weight.toFixed(1)} kg</strong>
-                <form action={deleteWeighIn}>
-                  <input type="hidden" name="date" value={p.date} />
-                  <button className="ghost small" aria-label={`Delete ${p.date}`}>
-                    ✕
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
+          <WeighInHistory points={me.points} />
         </section>
       )}
 
@@ -272,7 +265,7 @@ function Board({
                 <Avatar name={l.name} color={l.color} url={l.avatarUrl} size={32} />
                 <span className="name">
                   <span className="name-line">
-                    <span style={{ color: l.color }}>{l.name}</span>
+                    <span>{l.name}</span>
                     <RankBadge rank={l.allTimeRank} />
                   </span>
                   {sub && <small>{sub(l)}</small>}

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { getBoard } from "@/lib/stats";
 import Avatar from "@/components/Avatar";
+import { LinkSpinner } from "@/components/ui/LinkPending";
 import RankBadge from "@/components/RankBadge";
 import WeightChart from "@/components/WeightChart";
 import FigureTimeline from "@/components/FigureTimeline";
@@ -43,6 +44,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
         </Link>
         {isMe && (
           <Link href="/settings" className="btn">
+            <LinkSpinner />
             Edit profile
           </Link>
         )}
@@ -51,7 +53,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
       <section className="card profile-head" style={{ borderTop: `4px solid ${l.color}` }}>
         <Avatar name={l.name} color={l.color} url={l.avatarUrl} size={96} />
         <div className="profile-meta">
-          <div className="profile-name" style={{ color: l.color }}>
+          <div className="profile-name">
             {l.name}
           </div>
           <div className="muted">@{l.username} · joined {l.joined}</div>

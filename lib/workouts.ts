@@ -54,9 +54,9 @@ export async function getWorkouts(): Promise<{ upcoming: Workout[]; past: Workou
   await ensureSchema();
   const sql = db();
   const upcoming = await sql<Row[]>`
-    ${BASE(sql)} WHERE w.starts_at >= now() - interval '3 hours' ORDER BY w.starts_at ASC LIMIT 30`;
+    ${BASE(sql)} WHERE w.deleted_at IS NULL AND w.starts_at >= now() - interval '3 hours' ORDER BY w.starts_at ASC LIMIT 30`;
   const past = await sql<Row[]>`
-    ${BASE(sql)} WHERE w.starts_at < now() - interval '3 hours' ORDER BY w.starts_at DESC LIMIT 10`;
+    ${BASE(sql)} WHERE w.deleted_at IS NULL AND w.starts_at < now() - interval '3 hours' ORDER BY w.starts_at DESC LIMIT 10`;
   return { upcoming: upcoming.map(toWorkout), past: past.map(toWorkout) };
 }
 
@@ -64,7 +64,7 @@ export async function getWorkout(id: number): Promise<Workout | null> {
   if (!Number.isInteger(id)) return null;
   await ensureSchema();
   const sql = db();
-  const [row] = await sql<Row[]>`${BASE(sql)} WHERE w.id = ${id}`;
+  const [row] = await sql<Row[]>`${BASE(sql)} WHERE w.id = ${id} AND w.deleted_at IS NULL`;
   return row ? toWorkout(row) : null;
 }
 

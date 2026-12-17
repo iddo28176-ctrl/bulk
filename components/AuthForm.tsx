@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { login, register } from "@/app/actions";
+import { Button } from "./ui/Button";
 
 export default function AuthForm() {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -39,9 +40,10 @@ export default function AuthForm() {
           />
         </label>
         {state?.error && <p className="err">{state.error}</p>}
-        <button className="btn" disabled={pending}>
-          {pending ? "…" : isLogin ? "Log in" : "Join the bulk"}
-        </button>
+        {/* success navigates away, so it stays busy until the next page arrives */}
+        <Button type="submit" busy={pending} busyLabel={isLogin ? "Logging in…" : "Creating account…"}>
+          {isLogin ? "Log in" : "Create account"}
+        </Button>
       </form>
     </section>
   );

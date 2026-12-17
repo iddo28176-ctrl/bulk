@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateFigure } from "@/app/actions";
 import BulkFigure from "./BulkFigure";
+import { Button, useDoneFlash } from "./ui/Button";
 import {
   FACES,
   HEADS,
@@ -51,6 +52,7 @@ export default function FigureCustomizer({
 }) {
   const [fig, setFig] = useState(initial);
   const [state, action, pending] = useActionState(updateFigure, undefined);
+  const done = useDoneFlash(state?.ok ? state : null);
   const base = weightKg ?? 70;
   const [previewW, setPreviewW] = useState(base);
   const set = <K extends keyof FigureStyle>(k: K, v: FigureStyle[K]) => setFig((f) => ({ ...f, [k]: v }));
@@ -134,10 +136,9 @@ export default function FigureCustomizer({
           <input key={k} type="hidden" name={k} value={fig[k]} />
         ))}
         {state?.error && <p className="err">{state.error}</p>}
-        {state?.ok && <p className="ok">{state.ok}</p>}
-        <button className="btn" disabled={pending}>
-          {pending ? "Saving…" : "Save figure"}
-        </button>
+        <Button type="submit" busy={pending} done={done} busyLabel="Saving…" doneLabel="Saved">
+          Save figure
+        </Button>
       </div>
     </form>
   );

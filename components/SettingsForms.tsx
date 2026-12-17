@@ -10,12 +10,12 @@ import {
   type FormState,
 } from "@/app/actions";
 import Avatar from "./Avatar";
+import { Button, useDoneFlash } from "./ui/Button";
 
 const SWATCHES = ["#ff6b2c", "#ffd23f", "#3ddc84", "#2ec4ff", "#7b61ff", "#ff4fa3", "#ff5470", "#e8e8e8"];
 
 function Status({ state }: { state: FormState }) {
   if (state?.error) return <p className="err">{state.error}</p>;
-  if (state?.ok) return <p className="ok">{state.ok}</p>;
   return null;
 }
 
@@ -58,6 +58,7 @@ export function AvatarForm({ name, color, url }: { name: string; color: string; 
   const [preview, setPreview] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+  const avatarDone = useDoneFlash(state?.ok ? state : null);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -82,9 +83,15 @@ export function AvatarForm({ name, color, url }: { name: string; color: string; 
       <Avatar name={name} color={color} url={shown} size={88} />
       <div className="stack-tight">
         <input ref={input} type="file" accept="image/*" hidden onChange={onPick} />
-        <button type="button" className="btn" disabled={pending} onClick={() => input.current?.click()}>
-          {pending ? "Uploading…" : shown ? "Change picture" : "Upload picture"}
-        </button>
+        <Button
+          busy={pending}
+          done={avatarDone}
+          busyLabel="Uploading…"
+          doneLabel="Updated"
+          onClick={() => input.current?.click()}
+        >
+          {shown ? "Change picture" : "Upload picture"}
+        </Button>
         {shown && (
           <button
             type="button"
@@ -117,6 +124,7 @@ export function ProfileForm(props: {
   heightCm: number | null;
 }) {
   const [state, action, pending] = useActionState(updateProfile, undefined);
+  const done = useDoneFlash(state?.ok ? state : null);
   const [color, setColor] = useState(props.color);
   const [name, setName] = useState(props.displayName);
 
@@ -194,9 +202,9 @@ export function ProfileForm(props: {
       </div>
 
       <Status state={state} />
-      <button className="btn" disabled={pending}>
-        {pending ? "Saving…" : "Save profile"}
-      </button>
+      <Button type="submit" busy={pending} done={done} busyLabel="Saving…" doneLabel="Saved">
+        Save profile
+      </Button>
     </form>
   );
 }
@@ -205,6 +213,7 @@ export function ProfileForm(props: {
 
 export function PasswordForm() {
   const [state, action, pending] = useActionState(changePassword, undefined);
+  const done = useDoneFlash(state?.ok ? state : null, 2000);
   return (
     <form action={action} className="stack">
       <label>
@@ -216,9 +225,9 @@ export function PasswordForm() {
         <input name="next" type="password" autoComplete="new-password" minLength={6} required />
       </label>
       <Status state={state} />
-      <button className="btn" disabled={pending}>
-        {pending ? "…" : "Change password"}
-      </button>
+      <Button type="submit" busy={pending} done={done} busyLabel="Changing…" doneLabel="Password changed">
+        Change password
+      </Button>
     </form>
   );
 }
@@ -237,9 +246,9 @@ export function DangerZone({ username }: { username: string }) {
         <input name="confirm" autoComplete="off" autoCapitalize="none" />
       </label>
       <Status state={state} />
-      <button className="btn btn-danger" disabled={pending}>
+      <Button type="submit" className="btn btn-danger" busy={pending} busyLabel="Deleting…">
         Delete my account
-      </button>
+      </Button>
     </form>
   );
 }

@@ -84,3 +84,14 @@ Calculated live from the weigh-ins in `lib/stats.ts`, so past weeks count too. N
   (or the first weigh-in of the week if there isn't one)
 - Change the reward with `PODIUM_POINTS` (default `[3, 2, 1]`)
 - Weeks use Israel time by default. Set the env var `BOARD_TIMEZONE` (e.g. `Europe/London`) to change it
+
+## Look & feel
+- **Visual identity, "Shaker bottle":** pale shaker-blue page, indigo ink outlines, sticker-yellow buttons. Fonts are Bagel Fat One (display) and Rubik (text, with Hebrew support), self-hosted through @fontsource, so there are no external font requests.
+- **Rule:** anything you can press has a solid ink shadow and sinks into it when pressed.
+- **Responsive feedback:**
+  - Buttons show a spinner and an "-ing" label while working, and a check when done.
+  - Logging a weight is optimistic: it appears on the chart and in your history instantly, and is taken back if the server refuses.
+  - Deleting a weigh-in or a workout is instant, with an Undo toast. Workouts are soft-deleted (`deleted_at`), so Undo restores replies too.
+  - Every page has a content-shaped loading skeleton (`loading.tsx`), and tabs show a pending dot.
+- **Phones:** a bottom tab bar (Board / Workouts / Me).
+- **Reduced motion is respected:** movement stops, but loading still shows as a slow fade.

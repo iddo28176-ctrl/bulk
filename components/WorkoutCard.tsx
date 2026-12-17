@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Avatar from "./Avatar";
 import RsvpButtons from "./RsvpButtons";
+import { CardPending } from "./ui/LinkPending";
 import { dateBadge, isPast, whenLabel, type RsvpStatus, type Workout } from "@/lib/workouts";
 
 export type Person = { id: number; username: string; name: string; color: string; avatarUrl: string | null };
@@ -44,6 +45,7 @@ export default function WorkoutCard({
   return (
     <article className={`workout ${over ? "over" : ""}`}>
       <Link href={`/workouts/${w.id}`} className="plain workout-top">
+        <CardPending />
         <div className="date-badge" style={{ borderColor: host?.color }}>
           <span className="db-wd">{badge.weekday}</span>
           <span className="db-day">{badge.day}</span>
@@ -59,7 +61,7 @@ export default function WorkoutCard({
           <div className="workout-who">
             {host && (
               <span className="muted small-text">
-                by <span style={{ color: host.color, fontWeight: 700 }}>{host.name}</span>
+                by <strong>{host.name}</strong>
               </span>
             )}
             {going.length > 0 && (

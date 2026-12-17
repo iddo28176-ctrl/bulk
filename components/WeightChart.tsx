@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import Avatar from "./Avatar";
+import { applyPending, useMyPending } from "@/lib/optimistic";
 
 type Series = {
   id: number;
@@ -51,7 +52,7 @@ function niceTicks(min: number, max: number, target = 5) {
 }
 
 export default function WeightChart({
-  lifters,
+  lifters: lifterProps,
   highlightId,
   goal,
 }: {
@@ -59,11 +60,18 @@ export default function WeightChart({
   highlightId?: number;
   goal?: number | null; // draws a goal line in kg mode (profile page)
 }) {
+  let lifters = lifterProps;
   const [mode, setMode] = useState<Mode>("gain");
   const [range, setRange] = useState<RangeKey>("All");
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [focus, setFocus] = useState<number | null>(null);
 
+  // my not-yet-confirmed weigh-ins show up instantly
+  const pending = useMyPending();
+  lifters = useMemo(
+    () => lifterProps.map((l) => (l.id === highlightId ? { ...l, points: applyPending(l.points, pending) } : l)),
+    [lifterProps, highlightId, pending],
+  );
   const visible = lifters.filter((l) => !hidden.has(l.id));
 
   const { data, lastT, ticks } = useMemo(() => {
@@ -153,21 +161,21 @@ export default function WeightChart({
               ))}
             </defs>
 
-            <CartesianGrid stroke="#23262e" vertical={false} />
+            <CartesianGrid stroke="rgba(33,28,82,0.12)" strokeDasharray="4 6" vertical={false} />
             <XAxis
               dataKey="t"
               type="number"
               scale="time"
               domain={["dataMin", "dataMax"]}
               tickFormatter={dayLabel}
-              stroke="#5d626e"
+              stroke="#57548a"
               tickLine={false}
               axisLine={false}
               fontSize={11}
               minTickGap={24}
             />
             <YAxis
-              stroke="#5d626e"
+              stroke="#57548a"
               tickLine={false}
               axisLine={false}
               fontSize={11}
@@ -181,21 +189,21 @@ export default function WeightChart({
               }}
               allowDecimals
             />
-            {mode === "gain" && <ReferenceLine y={0} stroke="#3a3e48" strokeDasharray="4 4" />}
+            {mode === "gain" && <ReferenceLine y={0} stroke="#211c52" strokeOpacity={0.5} strokeWidth={2} strokeDasharray="2 6" strokeLinecap="round" />}
             {mode === "kg" && goal != null && (
               <ReferenceLine
                 y={goal}
-                stroke="#3ddc84"
+                stroke="#0b7a52"
                 strokeDasharray="6 4"
-                label={{ value: `Goal ${goal}`, fill: "#3ddc84", fontSize: 11, position: "insideTopLeft" }}
+                label={{ value: `Goal ${goal}`, fill: "#0b7a52", fontSize: 11, position: "insideTopLeft" }}
               />
             )}
             <Tooltip
-              cursor={{ stroke: "#5d626e", strokeDasharray: "3 3" }}
+              cursor={{ stroke: "#211c52", strokeWidth: 2, strokeDasharray: "2 5" }}
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 const items = payload
-                  .filter((p) => p.value != null)
+                  .filter((p) => p.value != null && p.stroke !== "#211c52")
                   .sort((a, b) => Number(b.value) - Number(a.value));
                 return (
                   <div className="tip">
@@ -217,7 +225,23 @@ export default function WeightChart({
             />
             {visible.map((l) => {
               const me = l.id === highlightId;
-              return (
+              return [
+                <Area
+                  key={`ink-${l.id}`}
+                  type="monotone"
+                  dataKey={`u${l.id}`}
+                  stroke="#211c52"
+                  strokeWidth={(me ? 3.5 : 2.5) + 4}
+                  strokeOpacity={opacity(l.id)}
+                  fill="none"
+                  baseValue={mode === "kg" ? (ticks?.[0] ?? "dataMin") : 0}
+                  connectNulls
+                  isAnimationActive={false}
+                  dot={false}
+                  activeDot={false}
+                  tooltipType="none"
+                  legendType="none"
+                />,
                 <Area
                   key={l.id}
                   type="monotone"
@@ -231,15 +255,15 @@ export default function WeightChart({
                   baseValue={mode === "kg" ? (ticks?.[0] ?? "dataMin") : 0}
                   connectNulls
                   isAnimationActive={false}
-                  activeDot={{ r: 5, stroke: "#0e0f12", strokeWidth: 2 }}
+                  activeDot={{ r: 6, stroke: "#211c52", strokeWidth: 2.5 }}
                   dot={(p: { cx?: number; cy?: number; payload?: { t: number }; index?: number }) => {
                     const key = `${l.id}-${p.index}`;
                     if (p.cx == null || p.cy == null || p.payload?.t !== lastT[l.id])
                       return <g key={key} />;
                     return <EndAvatar key={key} cx={p.cx} cy={p.cy} l={l} faded={opacity(l.id) < 1} />;
                   }}
-                />
-              );
+                />,
+              ];
             })}
           </ComposedChart>
         </ResponsiveContainer>
@@ -273,6 +297,7 @@ function EndAvatar({ cx, cy, l, faded }: { cx: number; cy: number; l: Series; fa
   const letter = Array.from(l.name.trim())[0]?.toUpperCase() ?? "?";
   return (
     <g opacity={faded ? 0.25 : 1} style={{ filter: "none" }}>
+      <circle cx={cx} cy={cy} r={r + 4.5} fill="#211c52" />
       <circle cx={cx} cy={cy} r={r + 2.5} fill={l.color} />
       {l.avatarUrl ? (
         <image
@@ -286,8 +311,8 @@ function EndAvatar({ cx, cy, l, faded }: { cx: number; cy: number; l: Series; fa
         />
       ) : (
         <>
-          <circle cx={cx} cy={cy} r={r} fill="#17191e" />
-          <text x={cx} y={cy} dy="0.35em" textAnchor="middle" fontSize={12} fontWeight={800} fill={l.color}>
+          <circle cx={cx} cy={cy} r={r} fill="#ffffff" />
+          <text x={cx} y={cy} dy="0.35em" textAnchor="middle" fontSize={12} fontWeight={800} fill="#211c52">
             {letter}
           </text>
         </>

@@ -7,8 +7,13 @@ const g = globalThis as unknown as { _sql?: Sql; _schema?: Promise<void> };
 /** Lazily-created Postgres client (reused across hot reloads / warm serverless calls). */
 export function db(): Sql {
   if (!g._sql) {
-    const url = process.env.DATABASE_URL;
-    if (!url) throw new Error("DATABASE_URL is not set");
+    const raw = process.env.DATABASE_URL?.trim().replace(/^["']|["']$/g, "");
+    if (!raw) throw new Error("DATABASE_URL is not set (add it in Vercel → Settings → Environment Variables)");
+    // Neon's copy-paste string ends with channel_binding=require, which the
+    // postgres driver would forward to the server as an unknown setting. Drop it.
+    const u = new URL(raw);
+    u.searchParams.delete("channel_binding");
+    const url = u.toString();
     const local = /localhost|127\.0\.0\.1/.test(url);
     g._sql = postgres(url, {
       ssl: local ? false : "require",
@@ -66,6 +71,8 @@ export function ensureSchema(): Promise<void> {
           starts_at   TIMESTAMPTZ NOT NULL,
           created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
+      // soft delete, so a deleted workout can be brought back with Undo (v7)
+      await sql`ALTER TABLE workouts ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
       await sql`
         CREATE TABLE IF NOT EXISTS workout_rsvps (
           workout_id INT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,

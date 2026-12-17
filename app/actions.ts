@@ -192,12 +192,26 @@ export async function updateFigure(_: FormState, form: FormData): Promise<FormSt
   return { ok: "Looking swole 💪" };
 }
 
-export async function deleteWeighIn(form: FormData) {
+export async function deleteWeighIn(date: string): Promise<FormState & { weight?: number }> {
   const user = await getUser();
-  if (!user) return;
-  const date = String(form.get("date") ?? "");
-  await db()`DELETE FROM weigh_ins WHERE user_id = ${user.id} AND logged_on = ${date}`;
-  revalidatePath("/");
+  if (!user) return { error: "Log in first" };
+  const [row] = await db()<{ weight: string }[]>`
+    DELETE FROM weigh_ins WHERE user_id = ${user.id} AND logged_on = ${date} RETURNING weight_kg::text AS weight`;
+  revalidatePath("/", "layout");
+  if (!row) return { error: "That weigh-in was already gone" };
+  return { ok: "Deleted", weight: Number(row.weight) };
+}
+
+/** Undo for deleteWeighIn: puts the same weight back on the same day. */
+export async function restoreWeighIn(date: string, weight: number): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Log in first" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(weight)) return { error: "Bad weigh-in" };
+  await db()`
+    INSERT INTO weigh_ins (user_id, weight_kg, logged_on) VALUES (${user.id}, ${weight.toFixed(2)}, ${date})
+    ON CONFLICT (user_id, logged_on) DO UPDATE SET weight_kg = EXCLUDED.weight_kg`;
+  revalidatePath("/", "layout");
+  return { ok: "Restored" };
 }
 
 /* ---------------- Workouts ---------------- */
@@ -259,11 +273,22 @@ export async function setRsvp(workoutId: number, status: string): Promise<FormSt
   return { ok: "Saved" };
 }
 
-export async function deleteWorkout(form: FormData) {
+/** Soft delete (host only). Undo calls restoreWorkout. */
+export async function deleteWorkout(id: number): Promise<FormState> {
   const user = await getUser();
-  if (!user) return;
-  const id = Number(form.get("id"));
-  await db()`DELETE FROM workouts WHERE id = ${id} AND host_id = ${user.id}`;
+  if (!user) return { error: "Log in first" };
+  const rows = await db()`
+    UPDATE workouts SET deleted_at = now()
+    WHERE id = ${id} AND host_id = ${user.id} AND deleted_at IS NULL RETURNING id`;
+  if (rows.length === 0) return { error: "Only the person who posted it can delete it" };
   revalidatePath("/", "layout");
-  redirect("/workouts");
+  return { ok: "Workout deleted" };
+}
+
+export async function restoreWorkout(id: number): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Log in first" };
+  await db()`UPDATE workouts SET deleted_at = NULL WHERE id = ${id} AND host_id = ${user.id}`;
+  revalidatePath("/", "layout");
+  return { ok: "Workout restored" };
 }
