@@ -5,6 +5,7 @@ import { getBoard } from "@/lib/stats";
 import { getWorkout, isPast, RSVP_OPTIONS, whenLabel, dateBadge } from "@/lib/workouts";
 import { DeleteWorkoutButton } from "@/components/WorkoutDelete";
 import Avatar from "@/components/Avatar";
+import { GuildMark } from "@/components/WavingFlag";
 import BulkFigure from "@/components/BulkFigure";
 import RsvpButtons from "@/components/RsvpButtons";
 import { rsvpSummary } from "@/components/WorkoutCard";
@@ -82,7 +83,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
               <Link key={p.id} href={`/u/${p.username}`} className="plain lineup-item">
                 <BulkFigure style={p.figure} weightKg={p.current} heightCm={p.heightCm} size={150} />
                 <span className="lineup-name">
-                  {p.name}
+                  {p.name} <GuildMark guild={p.guild} />
                 </span>
               </Link>
             ))}
@@ -110,6 +111,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
                         <Link href={`/u/${p.username}`} className="plain who-link">
                           <Avatar name={p.name} color={p.color} url={p.avatarUrl} size={28} />
                           <span>{p.name}</span>
+                          <GuildMark guild={p.guild} />
                           {r.userId === w.hostId && <span className="host-tag">host</span>}
                         </Link>
                       </li>

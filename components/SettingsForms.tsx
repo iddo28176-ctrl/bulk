@@ -195,9 +195,10 @@ export function ProfileForm(props: {
           </label>
         </div>
         <input type="hidden" name="color" value={color} />
-        <div className="preview-chip" style={{ borderColor: color }}>
-          <Avatar name={name || props.username} color={color} url={null} size={22} />
-          <span style={{ color }}>{name || props.username}</span>
+        <div className="preview-chip">
+          <span className="dot big" style={{ background: color }} />
+          <span>{name || props.username}</span>
+          <span className="muted small-text">your line on the chart</span>
         </div>
       </div>
 

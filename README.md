@@ -95,3 +95,13 @@ Calculated live from the weigh-ins in `lib/stats.ts`, so past weeks count too. N
   - Every page has a content-shaped loading skeleton (`loading.tsx`), and tabs show a pending dot.
 - **Phones:** a bottom tab bar (Board / Workouts / Me).
 - **Reduced motion is respected:** movement stops, but loading still shows as a slow fade.
+
+## Guilds
+- **Guilds tab:** found a guild, or browse all guilds and join them. Joining is **open** (anyone, instantly), **approval needed** (the leader or officers accept requests) or **invite only**. Each person can be in one guild at a time.
+- **Roles:** the leader can promote officers, demote, remove members, hand over leadership, edit the guild and disband it. Officers can accept requests, invite people, remove members and edit the guild. If the leader leaves, the longest-serving officer (or member) takes over, and an empty guild disbands itself.
+- **Guild profile:** name, [TAG], motto, about, and a **flag**. The flag is either designed (8 patterns, two colors, an emoji or 2-letter emblem) or an uploaded photo (cropped to 3:2 in the browser). Flags **wave** (CSS strips, transform only) next to every member's name across the app.
+- **Competition:**
+  - The leaderboard ranks guilds by the average all-time % gain per member, so small guilds can win.
+  - A weekly guild race uses the average kg gained per member; the top 3 get 3/2/1 guild points each week.
+  - Also: a best-guild-this-week banner, a guild race chart, a guild hall of fame and earned badges (Champions, weekly wins, Heavyweights, All in, Goal getters, Big crew, Fresh).
+- Guild stats use current membership, so members bring their history with them.

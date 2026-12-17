@@ -11,6 +11,7 @@ import LogForm from "@/components/LogForm";
 import Avatar from "@/components/Avatar";
 import BulkFigure from "@/components/BulkFigure";
 import RankBadge, { ScoreChip } from "@/components/RankBadge";
+import { GuildMark } from "@/components/WavingFlag";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ export default async function Home() {
             <div className="champ-text">
               <div className="label">Leading this week</div>
               <div className="champ-name">
-                {leader.name} <RankBadge rank={leader.allTimeRank} />
+                {leader.name} <GuildMark guild={leader.guild} /> <RankBadge rank={leader.allTimeRank} />
               </div>
               {leader.bio && <div className="muted small-text ellipsis">“{leader.bio}”</div>}
             </div>
@@ -147,7 +148,7 @@ export default async function Home() {
                     title={`${l.name}, ${l.current?.toFixed(1)} kg`}
                   />
                   <span className="lineup-name">
-                    {l.name}
+                    {l.name} <GuildMark guild={l.guild} />
                   </span>
                   <span className="lineup-sub">
                     <RankBadge rank={l.allTimeRank} /> {l.current?.toFixed(1)} kg
@@ -207,6 +208,7 @@ export default async function Home() {
                     <Link href={`/u/${champ.username}`} className="plain who-link">
                       <Avatar name={champ.name} color={champ.color} url={champ.avatarUrl} size={24} />
                       <span>{champ.name}</span>
+                      <GuildMark guild={champ.guild} />
                     </Link>
                     <span className="val">{fmt(w.podium[0].gain)}</span>
                   </li>
@@ -266,6 +268,7 @@ function Board({
                 <span className="name">
                   <span className="name-line">
                     <span>{l.name}</span>
+                    <GuildMark guild={l.guild} />
                     <RankBadge rank={l.allTimeRank} />
                   </span>
                   {sub && <small>{sub(l)}</small>}

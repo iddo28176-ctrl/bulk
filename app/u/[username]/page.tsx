@@ -5,6 +5,7 @@ import { getBoard } from "@/lib/stats";
 import Avatar from "@/components/Avatar";
 import { LinkSpinner } from "@/components/ui/LinkPending";
 import RankBadge from "@/components/RankBadge";
+import WavingFlag from "@/components/WavingFlag";
 import WeightChart from "@/components/WeightChart";
 import FigureTimeline from "@/components/FigureTimeline";
 
@@ -57,6 +58,15 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
             {l.name}
           </div>
           <div className="muted">@{l.username} · joined {l.joined}</div>
+          {l.guild && (
+            <Link href={`/guilds/${l.guild.id}`} className="plain guild-chip">
+              <WavingFlag url={l.guild.flagUrl} width={40} title={l.guild.name} />
+              <span>
+                <strong>{l.guild.name}</strong> <span className="guild-tag">[{l.guild.tag}]</span>
+                <small>{l.guild.role === "leader" ? "👑 Leader" : l.guild.role === "officer" ? "⭐ Officer" : "Member"}</small>
+              </span>
+            </Link>
+          )}
           <div className="badge-row">
             <RankBadge rank={l.allTimeRank} size="lg" />
             {l.score > 0 && <span className="score-chip lg">🏆 {l.score} pts</span>}

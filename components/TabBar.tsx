@@ -12,6 +12,7 @@ export default function TabBar({ username }: { username: string | null }) {
   const tabs = [
     { href: "/", label: "Board", icon: "📈", on: path === "/" },
     { href: "/workouts", label: "Workouts", icon: "🏋️", on: path.startsWith("/workouts") },
+    { href: "/guilds", label: "Guilds", icon: "🛡️", on: path.startsWith("/guilds") },
     {
       href: meHref,
       label: username ? "Me" : "Join",

@@ -524,3 +524,145 @@ a:active > .champ { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); 
   .wrap { padding-top: 22px; }
   .top { min-height: 52px; }
 }
+
+/* ==================== guilds ==================== */
+/* waving flag: strips bob out of phase; wave grows away from the pole */
+.flag { position: relative; display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.flag-pole { position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: var(--ink); border-radius: 2px; }
+.flag-pole::before { content: ""; position: absolute; top: -2px; left: -1.5px; width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--ink); }
+.flag-cloth { position: absolute; left: 2.5px; }
+.flag-slice {
+  position: absolute; top: 0; height: 100%; background-repeat: no-repeat; box-sizing: border-box;
+  border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink);
+  animation: flagwave 1.5s ease-in-out infinite; will-change: transform;
+}
+.flag-slice:last-child { border-right: 1.5px solid var(--ink); border-radius: 0 2px 2px 0; }
+@keyframes flagwave {
+  0%, 100% { transform: translateY(calc(var(--amp) * var(--k) * -1)); }
+  50% { transform: translateY(calc(var(--amp) * var(--k))); }
+}
+.flag.still .flag-slice { animation: none; }
+@media (prefers-reduced-motion: reduce) { .flag-slice { animation: none !important; } }
+
+.guild-tag { font-family: var(--body); font-weight: 800; font-size: 0.72em; color: var(--ink-soft); letter-spacing: 0.02em; white-space: nowrap; }
+.badge-icon { font-size: 15px; line-height: 1; cursor: help; }
+.mode-chip { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; border: 2px solid var(--ink); white-space: nowrap; }
+.mode-chip.open { background: var(--mint); }
+.mode-chip.request { background: var(--sun); }
+.mode-chip.invite { background: #e5ddff; }
+.min0 { min-width: 0; }
+.sub-h2 { margin-top: 22px !important; font-size: 18px !important; }
+
+.my-guild { display: flex; align-items: center; gap: 16px; position: relative; background: linear-gradient(100deg, color-mix(in srgb, var(--guild) 30%, white), var(--panel) 70%); box-shadow: 0 var(--lift) 0 var(--ink); }
+a:active > .my-guild { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+
+.invites { background: #fff8db; }
+.invite-item { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0; }
+.invite-item .row-btns { margin-left: auto; }
+
+.guild-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.guild-card { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r-card); padding: 14px; display: grid; gap: 12px; position: relative; }
+.guild-card-top { display: flex; gap: 12px; align-items: flex-start; position: relative; }
+.guild-card h3 { margin: 0 0 2px; font-family: var(--display); font-weight: 400; font-size: 19px; line-height: 1.15; }
+.guild-card p { margin: 0 0 6px; }
+.guild-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.guild-hero {
+  display: flex; gap: 22px; align-items: center; flex-wrap: wrap; position: relative; overflow: hidden;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--guild) 28%, white), var(--panel) 65%); border-width: 3px;
+}
+.guild-hero-text { min-width: 0; flex: 1; }
+.guild-title { font-size: 32px !important; margin: 0 0 4px !important; display: block !important; line-height: 1.05 !important; }
+.hero-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.guild-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.guild-badge { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 18px; background: var(--paper); }
+.gb-icon { font-size: 26px; }
+.guild-badge strong { display: block; font-size: 14px; }
+.guild-badge small { color: var(--ink-soft); font-size: 12px; }
+.member-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 2px dashed var(--line); }
+.member-list li:last-child { border-bottom: none; }
+.member-actions { margin-left: auto; justify-content: flex-end; }
+.invite-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.invite-row .btn { margin-bottom: var(--lift); }
+select {
+  font: inherit; padding: 11px 14px; border-radius: var(--r-field); border: var(--stroke) solid var(--ink); background: var(--panel); color: var(--ink);
+  flex: 1; min-width: 180px; margin-bottom: var(--lift);
+}
+select:focus { outline: none; box-shadow: 0 0 0 4px var(--sun); }
+.pending-invites { margin-top: 10px; }
+
+.guild-chip { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 4px 14px 4px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--panel); box-shadow: 0 3px 0 var(--ink); }
+.guild-chip small { display: block; color: var(--ink-soft); font-size: 12px; }
+.guild-chip:active { transform: translateY(3px); box-shadow: none; }
+
+.flag-preview { display: flex; align-items: center; gap: 18px; padding: 14px; border: 2px solid var(--ink); border-radius: var(--r-card); background: radial-gradient(80% 90% at 30% 40%, #fff, var(--paper)); }
+.guild-name-preview { font-family: var(--display); font-size: 24px; line-height: 1.05; }
+.chip.emblem { font-size: 17px; padding: 4px 10px; }
+.emblem-own { margin-top: 10px; max-width: 280px; }
+.flag-upload-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+
+.ghost.armed, .btn.armed { background: var(--coral); color: var(--ink); animation: armed 0.3s var(--ease-squish); }
+@keyframes armed { 30% { transform: scale(1.06); } }
+
+/* 4 tabs on a phone */
+@media (max-width: 420px) { .tabbar a { font-size: 12px; gap: 4px; padding: 10px 2px; } .tab-ico { font-size: 15px; } }
+@media (min-width: 1100px) { .tabbar { width: 470px; } }
+@media (min-width: 1100px) { .me-chip .score-chip { display: none; } }
+.champ-text { flex: 1; }
+.guild-hero-text { min-width: 230px; }
+@media (max-width: 520px) {
+  .guild-hero { flex-direction: column; align-items: flex-start; }
+  .guild-hero .flag { align-self: center; }
+}
+
+/* ---------- settings: real desktop layout ---------- */
+.settings { max-width: 1040px; }
+.settings-grid { display: grid; gap: 16px; }
+.settings-grid > .card { margin: 0; }
+@media (min-width: 900px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "pic profile"
+      "pw profile"
+      "figure figure"
+      "danger danger";
+    align-items: start;
+  }
+  .s-pic { grid-area: pic; }
+  .s-profile { grid-area: profile; }
+  .s-pw { grid-area: pw; }
+  .s-figure { grid-area: figure; }
+  .s-danger { grid-area: danger; }
+  .s-danger .stack { grid-template-columns: 1fr minmax(220px, 300px) auto; align-items: end; }
+  .s-danger .stack > p { grid-column: 1 / -1; }
+}
+
+/* the customizer adapts to the space its card actually has */
+.s-figure, #figure { container-type: inline-size; }
+.customizer > * { min-width: 0; }
+@container (min-width: 760px) {
+  .customizer { grid-template-columns: 320px minmax(0, 1fr); gap: 28px; }
+  .customizer .stage { position: sticky; top: 16px; }
+  /* option groups flow down two columns (no row gaps), palette and save button span both */
+  .customizer > .stack { display: block; column-count: 2; column-gap: 28px; }
+  .customizer > .stack > * { break-inside: avoid; margin-bottom: 16px; }
+  .customizer > .stack > :first-child,
+  .customizer > .stack > .err,
+  .customizer > .stack > .btn { column-span: all; }
+  .customizer > .stack > .btn { min-width: 220px; margin-top: 4px; }
+}
+@container (max-width: 759px) {
+  .customizer { grid-template-columns: minmax(0, 1fr); }
+  .customizer .stage { position: static; }
+}
+.chips, .palettes, .swatches { min-width: 0; }
+
+/* the floating tab bar sits in the header row on wide screens; keep narrow pages' headers clear of it */
+@media (min-width: 1100px) {
+  .wrap.narrow, .wrap.settings { padding-top: 92px; }
+  .customizer .stage { top: 96px; }
+}
+
+.dot.big { width: 16px; height: 16px; border-width: 2px; }
+.preview-chip { gap: 10px; padding: 6px 14px; }

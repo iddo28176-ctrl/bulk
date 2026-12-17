@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   if (!me) redirect("/login");
 
   return (
-    <main className="wrap narrow">
+    <main className="wrap settings">
       <header className="top">
         <Link href="/" className="plain">
           <h1>
@@ -31,12 +31,13 @@ export default async function SettingsPage() {
         <Link href="/">← Board</Link> · <Link href={`/u/${me.username}`}>View my profile</Link>
       </p>
 
-      <section className="card">
+      <div className="settings-grid">
+      <section className="card s-pic">
         <h2>Profile picture</h2>
         <AvatarForm name={me.name} color={me.color} url={me.avatarUrl} />
       </section>
 
-      <section className="card">
+      <section className="card s-profile">
         <h2>Profile</h2>
         <ProfileForm
           username={me.username}
@@ -48,20 +49,21 @@ export default async function SettingsPage() {
         />
       </section>
 
-      <section className="card" id="figure">
+      <section className="card s-figure" id="figure">
         <h2>Your figure</h2>
         <FigureCustomizer initial={me.figure} weightKg={me.current} heightCm={me.heightCm} goal={me.goal} />
       </section>
 
-      <section className="card">
+      <section className="card s-pw">
         <h2>Change password</h2>
         <PasswordForm />
       </section>
 
-      <section className="card danger">
+      <section className="card danger s-danger">
         <h2>Delete account</h2>
         <DangerZone username={me.username} />
       </section>
+      </div>
     </main>
   );
 }

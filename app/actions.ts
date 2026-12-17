@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db, ensureSchema } from "@/lib/db";
 import { createSession, destroySession, getUser } from "@/lib/auth";
 import { FIGURE_KEYS, sanitizeFigure } from "@/lib/figure";
+import { leaveAnyGuild } from "@/lib/guild-ops";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -165,6 +166,7 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   if (String(form.get("confirm") ?? "").trim() !== user.username)
     return { error: `Type ${user.username} to confirm` };
 
+  await leaveAnyGuild(user.id); // hands leadership on, or disbands an empty guild
   await db()`DELETE FROM users WHERE id = ${user.id}`; // weigh-ins cascade
   await destroySession();
   redirect("/");

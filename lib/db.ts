@@ -73,6 +73,45 @@ export function ensureSchema(): Promise<void> {
         )`;
       // soft delete, so a deleted workout can be brought back with Undo (v7)
       await sql`ALTER TABLE workouts ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`;
+      // Guilds (v8)
+      await sql`
+        CREATE TABLE IF NOT EXISTS guilds (
+          id              SERIAL PRIMARY KEY,
+          name            TEXT NOT NULL,
+          tag             TEXT NOT NULL,
+          motto           TEXT,
+          description     TEXT,
+          join_mode       TEXT NOT NULL DEFAULT 'request' CHECK (join_mode IN ('open', 'request', 'invite')),
+          flag            JSONB,
+          flag_img        BYTEA,
+          flag_type       TEXT,
+          flag_updated_at TIMESTAMPTZ,
+          created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS guilds_name_lower ON guilds (lower(name))`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS guild_members (
+          guild_id  INT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+          user_id   INT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+          role      TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('leader', 'officer', 'member')),
+          joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (guild_id, user_id)
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS guild_requests (
+          guild_id   INT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+          user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (guild_id, user_id)
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS guild_invites (
+          guild_id   INT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+          user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          invited_by INT REFERENCES users(id) ON DELETE SET NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (guild_id, user_id)
+        )`;
       await sql`
         CREATE TABLE IF NOT EXISTS workout_rsvps (
           workout_id INT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,

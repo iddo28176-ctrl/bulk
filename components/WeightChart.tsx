@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   Area,
   CartesianGrid,
@@ -55,13 +55,18 @@ export default function WeightChart({
   lifters: lifterProps,
   highlightId,
   goal,
+  unit = "kg",
 }: {
   lifters: Series[];
   highlightId?: number;
   goal?: number | null; // draws a goal line in kg mode (profile page)
+  unit?: "kg" | "%"; // "%": series are already percentages (guild race); no Gain/Weight toggle
 }) {
   let lifters = lifterProps;
-  const [mode, setMode] = useState<Mode>("gain");
+  const pct = unit === "%";
+  const uid = useId().replace(/:/g, "");
+  const [modeState, setMode] = useState<Mode>("gain");
+  const mode: Mode = pct ? "kg" : modeState; // percent series are plotted as-is
   const [range, setRange] = useState<RangeKey>("All");
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [focus, setFocus] = useState<number | null>(null);
@@ -99,7 +104,7 @@ export default function WeightChart({
     const data = [...rows.values()].sort((a, b) => a.t - b.t);
     const vals = data.flatMap((r) => Object.entries(r).filter(([k]) => k !== "t").map(([, v]) => v));
     if (mode === "kg" && goal != null) vals.push(goal);
-    if (mode === "gain") vals.push(0);
+    if (mode === "gain" || unit === "%") vals.push(0);
     const ticks = niceTicks(Math.min(...vals), Math.max(...vals));
     return { data, lastT, ticks };
   }, [lifters, mode, range, goal]);
@@ -120,14 +125,14 @@ export default function WeightChart({
   return (
     <div className="chart">
       <div className="chart-controls">
-        <div className="seg">
+        {pct ? <span className="muted small-text">Average % gained per member</span> : <div className="seg">
           <button className={mode === "gain" ? "on" : ""} onClick={() => setMode("gain")}>
             Gain
           </button>
           <button className={mode === "kg" ? "on" : ""} onClick={() => setMode("kg")}>
             Weight
           </button>
-        </div>
+        </div>}
         <div className="seg">
           {RANGES.map((r) => (
             <button key={r.key} className={range === r.key ? "on" : ""} onClick={() => setRange(r.key)}>
@@ -142,7 +147,7 @@ export default function WeightChart({
           <ComposedChart data={data} margin={{ top: 22, right: 26, left: -14, bottom: 0 }}>
             <defs>
               {lifters.map((l) => (
-                <linearGradient key={l.id} id={`fill-${l.id}`} x1="0" y1="0" x2="0" y2="1">
+                <linearGradient key={l.id} id={`fill-${uid}-${l.id}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={l.color} stopOpacity={0.35} />
                   <stop offset="100%" stopColor={l.color} stopOpacity={0} />
                 </linearGradient>
@@ -155,7 +160,7 @@ export default function WeightChart({
                 </feMerge>
               </filter>
               {lifters.map((l) => (
-                <clipPath key={l.id} id={`av-${l.id}`} clipPathUnits="objectBoundingBox">
+                <clipPath key={l.id} id={`av-${uid}-${l.id}`} clipPathUnits="objectBoundingBox">
                   <circle cx="0.5" cy="0.5" r="0.5" />
                 </clipPath>
               ))}
@@ -185,11 +190,12 @@ export default function WeightChart({
               interval={0}
               tickFormatter={(v: number) => {
                 const t = Number.isInteger(v) ? v.toFixed(0) : String(v);
+                if (pct) return `${v > 0 ? "+" : ""}${t}%`;
                 return mode === "gain" && v > 0 ? `+${t}` : t;
               }}
               allowDecimals
             />
-            {mode === "gain" && <ReferenceLine y={0} stroke="#211c52" strokeOpacity={0.5} strokeWidth={2} strokeDasharray="2 6" strokeLinecap="round" />}
+            {(mode === "gain" || pct) && <ReferenceLine y={0} stroke="#211c52" strokeOpacity={0.5} strokeWidth={2} strokeDasharray="2 6" strokeLinecap="round" />}
             {mode === "kg" && goal != null && (
               <ReferenceLine
                 y={goal}
@@ -215,7 +221,7 @@ export default function WeightChart({
                         <div key={l.id} className="tip-row">
                           <span className="dot" style={{ background: l.color }} />
                           <span className="tip-name">{l.name}</span>
-                          <strong>{mode === "gain" ? signed(v) : v.toFixed(1)} kg</strong>
+                          <strong>{pct ? `${signed(v)}%` : `${mode === "gain" ? signed(v) : v.toFixed(1)} kg`}</strong>
                         </div>
                       );
                     })}
@@ -250,7 +256,7 @@ export default function WeightChart({
                   stroke={l.color}
                   strokeWidth={me ? 3.5 : 2.5}
                   strokeOpacity={opacity(l.id)}
-                  fill={`url(#fill-${l.id})`}
+                  fill={`url(#fill-${uid}-${l.id})`}
                   fillOpacity={focus == null ? (visible.length > 3 ? 0.5 : 1) : focus === l.id ? 1 : 0}
                   baseValue={mode === "kg" ? (ticks?.[0] ?? "dataMin") : 0}
                   connectNulls
@@ -260,7 +266,7 @@ export default function WeightChart({
                     const key = `${l.id}-${p.index}`;
                     if (p.cx == null || p.cy == null || p.payload?.t !== lastT[l.id])
                       return <g key={key} />;
-                    return <EndAvatar key={key} cx={p.cx} cy={p.cy} l={l} faded={opacity(l.id) < 1} />;
+                    return <EndAvatar key={key} cx={p.cx} cy={p.cy} l={l} faded={opacity(l.id) < 1} clipId={`av-${uid}-${l.id}`} />;
                   }}
                 />,
               ];
@@ -292,7 +298,7 @@ export default function WeightChart({
 }
 
 /** The lifter's avatar riding the tip of their line. */
-function EndAvatar({ cx, cy, l, faded }: { cx: number; cy: number; l: Series; faded: boolean }) {
+function EndAvatar({ cx, cy, l, faded, clipId }: { cx: number; cy: number; l: Series; faded: boolean; clipId: string }) {
   const r = 12;
   const letter = Array.from(l.name.trim())[0]?.toUpperCase() ?? "?";
   return (
@@ -306,7 +312,7 @@ function EndAvatar({ cx, cy, l, faded }: { cx: number; cy: number; l: Series; fa
           y={cy - r}
           width={r * 2}
           height={r * 2}
-          clipPath={`url(#av-${l.id})`}
+          clipPath={`url(#${clipId})`}
           preserveAspectRatio="xMidYMid slice"
         />
       ) : (
