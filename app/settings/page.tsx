@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getUser } from "@/lib/auth";
+import { getBoard } from "@/lib/stats";
+import { logout } from "../actions";
+import FigureCustomizer from "@/components/FigureCustomizer";
+import { AvatarForm, DangerZone, PasswordForm, ProfileForm } from "@/components/SettingsForms";
+
+export const dynamic = "force-dynamic";
+
+export default async function SettingsPage() {
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const me = (await getBoard()).lifters.find((l) => l.id === user.id);
+  if (!me) redirect("/login");
+
+  return (
+    <main className="wrap narrow">
+      <header className="top">
+        <Link href="/" className="plain">
+          <h1>
+            BULK<span>BOARD</span>
+          </h1>
+        </Link>
+        <form action={logout}>
+          <button className="ghost">Log out</button>
+        </form>
+      </header>
+
+      <p className="crumbs">
+        <Link href="/">← Board</Link> · <Link href={`/u/${me.username}`}>View my profile</Link>
+      </p>
+
+      <section className="card">
+        <h2>Profile picture</h2>
+        <AvatarForm name={me.name} color={me.color} url={me.avatarUrl} />
+      </section>
+
+      <section className="card">
+        <h2>Profile</h2>
+        <ProfileForm
+          username={me.username}
+          displayName={me.name === me.username ? "" : me.name}
+          bio={me.bio ?? ""}
+          color={me.color}
+          goal={me.goal}
+          heightCm={me.heightCm}
+        />
+      </section>
+
+      <section className="card" id="figure">
+        <h2>Your figure</h2>
+        <FigureCustomizer initial={me.figure} weightKg={me.current} heightCm={me.heightCm} goal={me.goal} />
+      </section>
+
+      <section className="card">
+        <h2>Change password</h2>
+        <PasswordForm />
+      </section>
+
+      <section className="card danger">
+        <h2>Delete account</h2>
+        <DangerZone username={me.username} />
+      </section>
+    </main>
+  );
+}

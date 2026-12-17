@@ -1,0 +1,83 @@
+import postgres from "postgres";
+
+type Sql = ReturnType<typeof postgres>;
+
+const g = globalThis as unknown as { _sql?: Sql; _schema?: Promise<void> };
+
+/** Lazily-created Postgres client (reused across hot reloads / warm serverless calls). */
+export function db(): Sql {
+  if (!g._sql) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is not set");
+    const local = /localhost|127\.0\.0\.1/.test(url);
+    g._sql = postgres(url, {
+      ssl: local ? false : "require",
+      max: 1, // serverless: keep it tiny
+      prepare: false, // required for pooled (pgbouncer) connections
+    });
+  }
+  return g._sql;
+}
+
+/**
+ * Creates / upgrades the tables the first time the app talks to the database.
+ * Every statement is idempotent, so it is safe on an existing database.
+ */
+export function ensureSchema(): Promise<void> {
+  if (!g._schema) {
+    const sql = db();
+    g._schema = (async () => {
+      await sql`
+        CREATE TABLE IF NOT EXISTS users (
+          id            SERIAL PRIMARY KEY,
+          username      TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      // Profile customization (added in v2)
+      await sql`
+        ALTER TABLE users
+          ADD COLUMN IF NOT EXISTS display_name      TEXT,
+          ADD COLUMN IF NOT EXISTS bio               TEXT,
+          ADD COLUMN IF NOT EXISTS color             TEXT,
+          ADD COLUMN IF NOT EXISTS goal_kg           NUMERIC(5,2),
+          ADD COLUMN IF NOT EXISTS height_cm         NUMERIC(4,1),
+          ADD COLUMN IF NOT EXISTS figure            JSONB,
+          ADD COLUMN IF NOT EXISTS avatar            BYTEA,
+          ADD COLUMN IF NOT EXISTS avatar_type       TEXT,
+          ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMPTZ`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS weigh_ins (
+          id         SERIAL PRIMARY KEY,
+          user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          weight_kg  NUMERIC(5,2) NOT NULL,
+          logged_on  DATE NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          UNIQUE (user_id, logged_on)
+        )`;
+      // Group workouts (added in v6)
+      await sql`
+        CREATE TABLE IF NOT EXISTS workouts (
+          id          SERIAL PRIMARY KEY,
+          host_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          title       TEXT NOT NULL,
+          description TEXT,
+          location    TEXT,
+          starts_at   TIMESTAMPTZ NOT NULL,
+          created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS workout_rsvps (
+          workout_id INT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+          user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          status     TEXT NOT NULL CHECK (status IN ('going', 'maybe', 'no')),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (workout_id, user_id)
+        )`;
+    })().catch((e) => {
+      g._schema = undefined; // retry next time
+      throw e;
+    });
+  }
+  return g._schema;
+}

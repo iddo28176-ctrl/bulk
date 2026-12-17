@@ -1,0 +1,86 @@
+# Bulk Board 💪
+
+Log your weight, see everyone on one chart, and fight for the weekly crown.
+
+- Accounts (username + password, hashed with bcrypt, login cookie signed with a JWT)
+- One weigh-in per day (logging the same day again overwrites it; ✕ deletes)
+- Shared chart: every user's line in their own color, toggle **Gain since start** / **Body weight**
+- 👑 **Biggest jump this week** + weekly leaderboard (kg) + all-time leaderboard (% of start weight, fair across body sizes)
+- **Profiles:** picture, nickname (emoji ok), motto, chart color, goal weight with a progress bar
+- Public profile page per user at `/u/<username>` with stats, goal progress and their own chart
+- Settings at `/settings`: height, change password, delete account
+- **Weekly points:** weeks run Sunday→Saturday. The top 3 gainers of each finished week get +3 / +2 / +1 points. There's a points board, a Hall of Fame of weekly winners, and a trophy cabinet on each profile
+- **All-time rank badges** next to every name: gold with a shine for #1, silver, bronze, purple for top 5
+- **Cartoon figures:** a two-tone figure for each person, shaped by their height and weight (BMI widens shoulders, arms, legs and waist). It's customizable in Settings → Your figure: two colors, pose, hair or hat, face and a held item. Everyone stands to scale in **The Lineup** on the main page, the weekly leader wears a crown, and each profile has a slider that morphs the figure from day 1 to now to the goal weight
+- **Workouts:** anyone can post a workout (name, description, date and time, optional place). Everyone answers **Going 💪 / Maybe 🤔 / Can't 😴**, and tapping your answer again clears it. Each workout has its own page with the squad's figures and who answered what, the next workout shows on the main page, and the host can delete it
+- **Chart:** smooth gradient lines, everyone's avatar riding the tip of their line, a 1W / 1M / 3M / All range, tap a name to hide or show it, and a goal line on profiles
+- Tables are created and upgraded automatically on first run, so there's no migration step
+
+Stack: Next.js 16 (App Router, server actions) · Postgres via `postgres` · Recharts.
+
+---
+
+## Deploy for free (Vercel + Neon), ~10 minutes
+
+### 1. Put the code on GitHub
+Create a new repo and push this folder to it.
+
+### 2. Create the database (Neon, free)
+1. Sign up at **neon.com** (no credit card).
+2. Create a project and pick the region closest to you (e.g. Frankfurt).
+3. Click **Connect**, choose the **pooled** connection string, and copy it.
+   It looks like `postgresql://...-pooler...neon.tech/neondb?sslmode=require`
+
+### 3. Deploy the site (Vercel, free Hobby plan)
+1. Sign up at **vercel.com** with your GitHub account.
+2. **Add New → Project** and import your repo.
+3. Under **Environment Variables** add:
+   - `DATABASE_URL`: the Neon string from step 2
+   - `AUTH_SECRET`: any long random string (run `openssl rand -base64 32`, or mash the keyboard for 40+ chars)
+4. Click **Deploy**. You get a URL like `bulk-board.vercel.app`. Share it with friends.
+
+Every `git push` redeploys automatically.
+
+> Tip: in Vercel → Project → Settings → Functions, set the region to match your Neon region so pages load faster.
+
+---
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env.local   # then fill in DATABASE_URL and AUTH_SECRET
+npm run dev                  # http://localhost:3000
+```
+
+## How "biggest jump this week" works
+For each user: latest weigh-in minus the most recent weigh-in from at least 7 days before it.
+New users with under a week of data are compared to their first weigh-in.
+Users who haven't logged in 14 days drop off the weekly board.
+See `lib/stats.ts` to tweak it.
+
+## Files
+```
+app/page.tsx            dashboard: crown, log form, chart, leaderboards, history
+app/login/page.tsx      log in / create account
+app/settings/page.tsx   edit profile, picture, password, delete account
+app/u/[username]/       public profile page
+app/avatar/[id]/        serves profile pictures (stored in Postgres, ~10-30 KB each)
+app/actions.ts          server actions: register, login, logout, logWeight, deleteWeighIn
+lib/db.ts               Postgres client + auto-create tables
+lib/auth.ts             session cookie (JWT)
+lib/stats.ts            per-user stats and leaderboard math
+components/WeightChart  multi-user line chart
+```
+
+## Profile pictures
+Pictures are cropped to a square and shrunk to 256×256 in the browser before upload,
+then stored right in Postgres. No extra storage service is needed, and even 100 users
+use only a few MB of the free 1 GB.
+
+## Weekly points
+Calculated live from the weigh-ins in `lib/stats.ts`, so past weeks count too. Nothing extra is stored.
+- Week gain = last weigh-in of the week − the last weigh-in in the 7 days before it
+  (or the first weigh-in of the week if there isn't one)
+- Change the reward with `PODIUM_POINTS` (default `[3, 2, 1]`)
+- Weeks use Israel time by default. Set the env var `BOARD_TIMEZONE` (e.g. `Europe/London`) to change it
