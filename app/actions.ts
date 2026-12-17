@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, ensureSchema } from "@/lib/db";
 import { createSession, destroySession, getUser } from "@/lib/auth";
-import { sanitizeFigure } from "@/lib/figure";
+import { FIGURE_KEYS, sanitizeFigure } from "@/lib/figure";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -173,17 +173,7 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
 export async function updateFigure(_: FormState, form: FormData): Promise<FormState> {
   const user = await getUser();
   if (!user) return { error: "Log in first" };
-  const fig = sanitizeFigure(
-    {
-      a: form.get("a"),
-      b: form.get("b"),
-      pose: form.get("pose"),
-      head: form.get("head"),
-      face: form.get("face"),
-      item: form.get("item"),
-    },
-    "#ff6b2c",
-  );
+  const fig = sanitizeFigure(Object.fromEntries(FIGURE_KEYS.map((k) => [k, form.get(k)])), "#ff6b2c");
   if (fig.a === fig.b) return { error: "Pick two different colors" };
   await ensureSchema();
   const sql = db();

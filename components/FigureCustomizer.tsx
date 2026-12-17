@@ -5,12 +5,19 @@ import { updateFigure } from "@/app/actions";
 import BulkFigure from "./BulkFigure";
 import { Button, useDoneFlash } from "./ui/Button";
 import {
+  BODIES,
+  BOTTOMS,
+  EXTRAS,
   FACES,
   HEADS,
   ITEMS,
+  LASHES,
   PALETTES,
   POSES,
+  TAILS,
+  TOPS,
   randomFigure,
+  switchBody,
   type FigureStyle,
 } from "@/lib/figure";
 
@@ -88,7 +95,7 @@ export default function FigureCustomizer({
               Goal
             </button>
           )}
-          <button type="button" className="ghost small" onClick={() => setFig(randomFigure())}>
+          <button type="button" className="ghost small" onClick={() => setFig(randomFigure(fig.body))}>
             🎲 Randomize
           </button>
         </div>
@@ -127,9 +134,15 @@ export default function FigureCustomizer({
           </div>
         </div>
 
+        <Choice label="Character" options={BODIES} value={fig.body} onChange={(v) => setFig((f) => switchBody(f, v))} />
         <Choice label="Pose" options={POSES} value={fig.pose} onChange={(v) => set("pose", v)} />
         <Choice label="Hair / hat" options={HEADS} value={fig.head} onChange={(v) => set("head", v)} />
         <Choice label="Face" options={FACES} value={fig.face} onChange={(v) => set("face", v)} />
+        <Choice label="Eyelashes" options={LASHES} value={fig.lashes} onChange={(v) => set("lashes", v)} />
+        <Choice label="Top" options={TOPS} value={fig.top} onChange={(v) => set("top", v)} />
+        <Choice label="Bottom" options={BOTTOMS} value={fig.bottom} onChange={(v) => set("bottom", v)} />
+        <Choice label="On your head" options={EXTRAS} value={fig.extra} onChange={(v) => set("extra", v)} />
+        <Choice label="Tail" options={TAILS} value={fig.tail} onChange={(v) => set("tail", v)} />
         <Choice label="Holding" options={ITEMS} value={fig.item} onChange={(v) => set("item", v)} />
 
         {(Object.keys(fig) as (keyof FigureStyle)[]).map((k) => (

@@ -62,9 +62,15 @@ export default function BulkFigure({
   const hf = clamp(1 + ((h - 175) / 175) * 1.8, 0.78, 1.22); // exaggerated height
 
   // ---------- body bubbles ----------
-  const sw = 22 + 24 * m; // shoulder x
-  const pecR = 17 + 17 * m;
-  const belly = m > 0.6 ? (m - 0.6) * 30 : 0;
+  const girl = style.body === "girl";
+  const sw = girl ? 20 + 20 * m : 22 + 24 * m; // shoulder x
+  const pecR = girl ? 14 + 13 * m : 17 + 17 * m; // chest bubbles
+  const pecX = girl ? 7 + 9 * m : 7 + 12 * m;
+  const belly = m > 0.6 ? (m - 0.6) * (girl ? 24 : 30) : 0;
+  const waistR = girl ? 12 + 12 * m + belly : 16 + 14 * m + belly;
+  const hipRx = girl ? 24 + 18 * m : 19 + 15 * m;
+  const hipRy = girl ? 17 + 7 * m : 15 + 6 * m;
+  const thighX = girl ? 13 + 10 * m : 11 + 9 * m;
   // head is its own blob (drawn on top) so it stays round with a neck pinch
   const headB: Bubble[] = [
     { x: 0, y: 36, r: 38 }, // BIG head
@@ -72,11 +78,11 @@ export default function BulkFigure({
     { x: 36, y: 42, r: 10 },
   ];
   const bodyB: Bubble[] = [
-    { x: 0, y: 80, r: 10 + 9 * m }, // neck
-    { x: -(7 + 12 * m), y: 104, r: pecR }, // pecs
-    { x: 7 + 12 * m, y: 104, r: pecR },
-    { x: 0, y: 136 + belly * 0.3, r: 16 + 14 * m + belly }, // belly
-    { x: 0, y: 166, r: 19 + 15 * m, ry: 15 + 6 * m }, // hips
+    { x: 0, y: 80, r: (girl ? 9 : 10) + (girl ? 7 : 9) * m }, // neck
+    { x: -pecX, y: 104, r: pecR }, // chest
+    { x: pecX, y: 104, r: pecR },
+    { x: 0, y: 136 + belly * 0.3, r: waistR }, // belly / waist
+    { x: 0, y: 166, r: hipRx, ry: hipRy }, // hips
   ];
 
   // arms
@@ -84,8 +90,8 @@ export default function BulkFigure({
   const arm = (s: -1 | 1): Key[] => {
     const pose = style.pose === "wave" ? (s === 1 ? "wave" : "relaxed") : style.pose;
     const sh = { x: s * sw, y: 92, r: 11 + 13 * m };
-    const bic = 9 + 17 * m + (flex ? 5 : 0);
-    const fore = 7 + 10 * m;
+    const bic = (girl ? 8 + 14 * m : 9 + 17 * m) + (flex ? 5 : 0);
+    const fore = girl ? 6 + 9 * m : 7 + 10 * m;
     const hand = 10 + 5 * m;
     switch (pose) {
       case "flex": {
@@ -115,7 +121,7 @@ export default function BulkFigure({
 
   // legs
   const leg = (s: -1 | 1): Key[] => [
-    { x: s * (11 + 9 * m), y: 178, r: 14 + 13 * m }, // thigh
+    { x: s * thighX, y: 178, r: (girl ? 15 : 14) + 13 * m }, // thigh
     { x: s * (17 + 12 * m), y: 222, r: 9 + 8 * m }, // knee
     { x: s * (17 + 12 * m), y: 250, r: 10 + 9 * m }, // calf
     { x: s * (17 + 12 * m), y: 280, r: 8 + 5 * m }, // ankle
@@ -124,14 +130,46 @@ export default function BulkFigure({
 
   const allBody: Bubble[] = [...bodyB, ...chain(L), ...chain(R), ...chain(leg(-1)), ...chain(leg(1)), ...feet];
 
-  // shorts (ink, melted on top of the body)
+  // ---------- clothes (ink, melted on top of the body) ----------
+  const hipW = hipRx + 3;
   const shorts: Bubble[] = [
-    { x: 0, y: 168, r: 22 + 16 * m, ry: 15 + 6 * m },
-    { x: -(12 + 9 * m), y: 186, r: 16 + 12 * m },
-    { x: 12 + 9 * m, y: 186, r: 16 + 12 * m },
+    { x: 0, y: 168, r: hipW, ry: hipRy },
+    { x: -(thighX + 1), y: 186, r: 16 + 12 * m },
+    { x: thighX + 1, y: 186, r: 16 + 12 * m },
   ];
+  const legChains = [...chain(leg(-1)), ...chain(leg(1))];
+  let bottomB: Bubble[] = shorts;
+  if (style.bottom === "leggings") {
+    bottomB = [...shorts, ...legChains.filter((c) => c.y < 284).map((c) => ({ ...c, r: c.r + 0.5 }))];
+  } else if (style.bottom === "skirt") {
+    // a flared, scalloped tennis skirt
+    const hem = hipW + 12;
+    bottomB = [
+      { x: 0, y: 164, r: hipW, ry: hipRy },
+      ...[-1, -0.5, 0, 0.5, 1].map((t) => ({ x: t * hem * 0.8, y: 190, r: 13 + 4 * m })),
+      { x: 0, y: 180, r: hipW + 4, ry: hipRy },
+    ];
+  }
 
-  const tallHat = style.head === "mohawk" || style.head === "beanie" || style.head === "cap";
+  const chestTop: Bubble[] = [
+    { x: -pecX, y: 104, r: pecR + 1 },
+    { x: pecX, y: 104, r: pecR + 1 },
+  ];
+  const torsoTop: Bubble[] = [...chestTop, { x: 0, y: 132, r: waistR + 2 }, { x: 0, y: 150, r: waistR + 1, ry: 12 }];
+  let topB: Bubble[] = [];
+  if (style.top === "sportsbra") topB = [...chestTop, { x: 0, y: 118, r: sw * 0.85, ry: 7 }];
+  else if (style.top === "tank") topB = torsoTop;
+  else if (style.top === "tee") {
+    const sleeves = [L, R].flatMap((k) => [
+      { x: k[0].x, y: k[0].y, r: k[0].r + 2 },
+      { x: lerp(k[0].x, k[1].x, 0.45), y: lerp(k[0].y, k[1].y, 0.45), r: lerp(k[0].r, k[1].r, 0.45) + 2 },
+    ]);
+    topB = [...torsoTop, ...sleeves, { x: 0, y: 88, r: sw * 0.7, ry: 10 }];
+  }
+  const showChestLine = style.top === "none";
+  const showNavel = style.top === "none" || style.top === "sportsbra";
+
+  const tallHat = style.head === "mohawk" || style.head === "beanie" || style.head === "cap" || style.head === "bun" || style.head === "afro";
 
   return (
     <svg
@@ -167,6 +205,7 @@ export default function BulkFigure({
       <g transform={`translate(0 300) scale(${hf}) translate(0 -300)`}>
         <g className="fig-body">
 
+          <Tail tail={style.tail} a={a} b={b} hipX={hipRx} />
           {/* outline: every bubble a bit bigger, in ink */}
           <g filter="url(#goo)">
             {allBody.map((c, i) => (
@@ -179,21 +218,56 @@ export default function BulkFigure({
               <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.ry ?? c.r} fill={a} />
             ))}
           </g>
-          {/* shorts */}
+          {/* bottoms */}
           <g filter="url(#goo)">
-            {shorts.map((c, i) => (
+            {bottomB.map((c, i) => (
               <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.ry ?? c.r} fill={b} />
             ))}
           </g>
+          <BottomDetail bottom={style.bottom} a={a} hipW={hipW} thighX={thighX} m={m} />
+          {/* top */}
+          {topB.length > 0 && (
+            <g filter="url(#goo)">
+              {topB.map((c, i) => (
+                <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.ry ?? c.r} fill={b} />
+              ))}
+            </g>
+          )}
+          {style.top === "sportsbra" && (
+            <path
+              d={`M${-sw * 0.62},94 L${-pecX * 0.6},${104 - pecR * 0.6} M${sw * 0.62},94 L${pecX * 0.6},${104 - pecR * 0.6}`}
+              stroke={b}
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+          )}
+          {style.top !== "none" && (
+            <path
+              d={
+                style.top === "sportsbra"
+                  ? `M${-sw * 0.6},119 Q0,123 ${sw * 0.6},119`
+                  : `M${-waistR * 0.8},156 Q0,160 ${waistR * 0.8},156`
+              }
+              stroke={a}
+              strokeWidth={2.4}
+              fill="none"
+              strokeLinecap="round"
+            />
+          )}
+          {style.top === "tee" && (
+            <path d="M-9,86 Q0,94 9,86" stroke={a} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+          )}
           {/* squiggle details: one soft line under the pecs, belly button */}
-          <path
-            d={`M${-(7 + 12 * m) - pecR * 0.75},${104 + pecR * 0.55} Q${-(7 + 12 * m)},${104 + pecR * 1.05} 0,${104 + pecR * 0.45} Q${7 + 12 * m},${104 + pecR * 1.05} ${7 + 12 * m + pecR * 0.75},${104 + pecR * 0.55}`}
-            stroke={b}
-            strokeWidth={3.2}
-            fill="none"
-            strokeLinecap="round"
-          />
-          <ellipse cx={0} cy={140 + belly * 0.5} rx={2.6} ry={3.4} fill={b} />
+          {showChestLine && (
+            <path
+              d={`M${-pecX - pecR * 0.75},${104 + pecR * 0.55} Q${-pecX},${104 + pecR * 1.05} 0,${104 + pecR * 0.45} Q${pecX},${104 + pecR * 1.05} ${pecX + pecR * 0.75},${104 + pecR * 0.55}`}
+              stroke={b}
+              strokeWidth={3.2}
+              fill="none"
+              strokeLinecap="round"
+            />
+          )}
+          {showNavel && <ellipse cx={0} cy={140 + belly * 0.5} rx={2.6} ry={3.4} fill={b} />}
           {flex && (
             <>
               {[L, R].map((k, i) => (
@@ -212,6 +286,10 @@ export default function BulkFigure({
           {/* held item, in front of the hand */}
           <HeldItem item={style.item} x={handR.x} y={handR.y} a={a} b={b} upright={style.pose === "flex" || style.pose === "wave"} />
 
+          {/* ears / horns / antennae poke out from behind the head */}
+          <g transform="translate(0 36) scale(1.22) translate(0 -38)">
+            <Extra extra={style.extra} a={a} b={b} behind />
+          </g>
           {/* the head blob */}
           <g filter="url(#goo)">
             {headB.map((c, i) => (
@@ -225,8 +303,9 @@ export default function BulkFigure({
           </g>
           {/* face, hair and crown scaled up with the big head */}
           <g transform="translate(0 36) scale(1.22) translate(0 -38)">
-            <Face face={style.face} a={a} b={b} />
+            <Face face={style.face} a={a} b={b} lashes={style.lashes === "yes"} />
             <Hair head={style.head} a={a} b={b} />
+            <Extra extra={style.extra} a={a} b={b} />
             {crown && <Crown a={a} b={b} lift={tallHat ? 26 : 0} />}
           </g>
         </g>
@@ -235,15 +314,38 @@ export default function BulkFigure({
   );
 }
 
-function Face({ face, a, b }: { face: FigureStyle["face"]; a: string; b: string }) {
+/* ----------------------------- face ----------------------------- */
+// Face/hair/extras use "head space": head centre ≈ (0, 38), radius ≈ 31.
+
+function Face({ face, a, b, lashes }: { face: FigureStyle["face"]; a: string; b: string; lashes: boolean }) {
+  const line = { stroke: b, strokeWidth: 3.5, strokeLinecap: "round" as const, fill: "none" };
+  const lash = (x: number, ry: number) => {
+    const s = Math.sign(x);
+    return lashes ? (
+      <path
+        d={`M${x + s * 3},${38 - ry + 1} l${s * 5},-4 M${x + s * 5.5},${38 - ry + 4} l${s * 5},-2`}
+        stroke={b}
+        strokeWidth={2.4}
+        strokeLinecap="round"
+      />
+    ) : null;
+  };
   const eye = (x: number, rx = 5.5, ry = 7.5) => (
-    <g key={x}>
+    <g key={`e${x}`}>
       <ellipse cx={x} cy={38} rx={rx} ry={ry} fill={b} />
-      <circle cx={x + 1.8} cy={35} r={2.1} fill={a} />
+      <circle cx={x + 1.8} cy={35} r={Math.min(2.1, rx * 0.4)} fill={a} />
+      {lash(x, ry)}
+    </g>
+  );
+  /** a closed, happy "^" eye */
+  const arcEye = (x: number, up = true) => (
+    <g key={`a${x}`}>
+      <path d={up ? `M${x - 6},40 Q${x},31 ${x + 6},40` : `M${x - 6},36 Q${x},44 ${x + 6},36`} {...line} />
+      {lash(x, up ? 6 : 2)}
     </g>
   );
   const eyes = [eye(-11), eye(11)];
-  const line = { stroke: b, strokeWidth: 3.5, strokeLinecap: "round" as const, fill: "none" };
+
   switch (face) {
     case "grin":
       return (
@@ -251,6 +353,83 @@ function Face({ face, a, b }: { face: FigureStyle["face"]; a: string; b: string 
           {eyes}
           <path d="M-13,49 Q0,49 13,49 Q12,66 0,66 Q-12,66 -13,49 Z" fill={b} />
           <path d="M-9,50.5 Q0,51 9,50.5 Q8,55 0,55 Q-8,55 -9,50.5 Z" fill={a} />
+        </>
+      );
+    case "wink":
+      return (
+        <>
+          {eye(-11)}
+          {arcEye(11)}
+          <path d="M-10,51 Q0,61 11,50" {...line} />
+        </>
+      );
+    case "kiss":
+      return (
+        <>
+          {eyes}
+          <path d="M-2,49 q6,1 3,5 q4,2 -1,6" {...line} strokeWidth={3} />
+          {/* a little floating heart */}
+          <path d="M24,52 c-3,-5 -10,-2 -7,3 l7,7 l7,-7 c3,-5 -4,-8 -7,-3 z" fill={a} stroke={b} strokeWidth={2.4} strokeLinejoin="round" />
+        </>
+      );
+    case "happy":
+      return (
+        <>
+          {arcEye(-11)}
+          {arcEye(11)}
+          <path d="M-8,50 Q0,50 8,50 Q7,60 0,60 Q-7,60 -8,50 Z" fill={b} />
+        </>
+      );
+    case "cat":
+      return (
+        <>
+          {[-11, 11].map((x) => (
+            <g key={x}>
+              <ellipse cx={x} cy={38} rx={6} ry={7.5} fill={b} />
+              <ellipse cx={x} cy={38} rx={1.4} ry={5} fill={a} />
+              {lash(x, 7.5)}
+            </g>
+          ))}
+          <path d="M-3,46 h6 l-3,3.5 z" fill={b} stroke={b} strokeWidth={2} strokeLinejoin="round" />
+          <path d="M-8,52 q4,5 8,0 q4,5 8,0" {...line} strokeWidth={3} />
+          {/* whiskers */}
+          <path
+            d="M-15,46 l-17,-4 M-15,50 l-18,0 M-15,54 l-17,4 M15,46 l17,-4 M15,50 l18,0 M15,54 l17,4"
+            stroke={b}
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+        </>
+      );
+    case "starstruck": {
+      const star = (cx: number) =>
+        `M${cx},29 L${cx + 2.6},35 L${cx + 9},35.6 L${cx + 4.2},40 L${cx + 5.6},46.4 L${cx},43 L${cx - 5.6},46.4 L${cx - 4.2},40 L${cx - 9},35.6 L${cx - 2.6},35 Z`;
+      return (
+        <>
+          <path d={star(-11)} fill={b} stroke={b} strokeWidth={1.5} strokeLinejoin="round" />
+          <path d={star(11)} fill={b} stroke={b} strokeWidth={1.5} strokeLinejoin="round" />
+          <circle cx={-10} cy={36} r={1.6} fill={a} />
+          <circle cx={12} cy={36} r={1.6} fill={a} />
+          <ellipse cx={0} cy={56} rx={7} ry={6} fill={b} />
+        </>
+      );
+    }
+    case "tongue":
+      return (
+        <>
+          {eyes}
+          <path d="M-11,51 Q0,60 11,51" {...line} />
+          <path d="M-5,55 q0,10 5,10 q5,0 5,-10" fill={a} stroke={b} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M0,56 v5" stroke={b} strokeWidth={1.8} strokeLinecap="round" />
+        </>
+      );
+    case "sleepy":
+      return (
+        <>
+          {arcEye(-11, false)}
+          {arcEye(11, false)}
+          <ellipse cx={0} cy={54} rx={3.5} ry={4.5} fill={b} />
+          <path d="M22,8 h8 l-8,8 h8 M34,-6 h6 l-6,6 h6" stroke={b} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </>
       );
     case "focused":
@@ -300,7 +479,9 @@ function Face({ face, a, b }: { face: FigureStyle["face"]; a: string; b: string 
   }
 }
 
-/** Hair & hats are bubble clusters too, melted with the goo filter. */
+/* ----------------------------- hair ----------------------------- */
+
+/** Hair & hats are bubble clusters, melted with the goo filter. */
 function Hair({ head, a, b }: { head: FigureStyle["head"]; a: string; b: string }) {
   const arc = (rad: number, from: number, to: number, n: number, r: number, cy = 40): Bubble[] =>
     Array.from({ length: n }, (_, i) => {
@@ -314,6 +495,7 @@ function Hair({ head, a, b }: { head: FigureStyle["head"]; a: string; b: string 
       ))}
     </g>
   );
+  const cap = [...arc(28, -160, -20, 9, 10, 36), { x: 0, y: 8, r: 14 }];
 
   switch (head) {
     case "buzz":
@@ -327,6 +509,54 @@ function Hair({ head, a, b }: { head: FigureStyle["head"]; a: string; b: string 
           { x: 33 + i, y: 44 + i * 10, r: 10 - i },
         ]),
       ]);
+    case "ponytail":
+      return (
+        <>
+          {goo([
+            ...cap,
+            { x: 31, y: 16, r: 9 },
+            { x: 41, y: 24, r: 9 },
+            { x: 47, y: 36, r: 8.5 },
+            { x: 49, y: 48, r: 7.5 },
+            { x: 48, y: 59, r: 6.5 },
+          ])}
+          <circle cx={30} cy={15} r={4.5} fill={a} stroke={b} strokeWidth={2} />
+        </>
+      );
+    case "bun":
+      return (
+        <>
+          {goo([...cap, { x: 0, y: -12, r: 13 }])}
+          <path d="M-8,-1 Q0,2 8,-1" stroke={a} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+        </>
+      );
+    case "pigtails":
+      return (
+        <>
+          {goo([
+            ...cap,
+            ...[-1, 1].flatMap((s) => [
+              { x: s * 37, y: 36, r: 11 },
+              { x: s * 42, y: 49, r: 10 },
+              { x: s * 42, y: 61, r: 8 },
+            ]),
+          ])}
+          {[-1, 1].map((s) => (
+            <circle key={s} cx={s * 32} cy={28} r={4} fill={a} stroke={b} strokeWidth={2} />
+          ))}
+        </>
+      );
+    case "bob":
+      return goo([
+        ...arc(30, -180, 0, 12, 11, 38),
+        { x: 0, y: 9, r: 16 },
+        ...[-1, 1].flatMap((s) => [
+          { x: s * 32, y: 50, r: 10 },
+          { x: s * 31, y: 60, r: 8.5 },
+        ]),
+      ]);
+    case "afro":
+      return goo([...arc(33, -200, 20, 14, 14, 32), { x: 0, y: 2, r: 22 }, { x: -18, y: 6, r: 16 }, { x: 18, y: 6, r: 16 }]);
     case "mohawk":
       return goo([
         ...arc(26, -120, -60, 3, 9),
@@ -369,6 +599,209 @@ function Hair({ head, a, b }: { head: FigureStyle["head"]; a: string; b: string 
       return goo([...arc(28, -160, -20, 9, 10, 36), { x: 0, y: 8, r: 14 }, { x: -15, y: 10, r: 10 }, { x: 16, y: 8, r: 11 }]);
   }
 }
+
+/* --------------------------- accessories --------------------------- */
+
+/** Head accessories. `behind` draws the parts that poke out from behind the head (ears, horns…). */
+function Extra({ extra, a, b, behind = false }: { extra: FigureStyle["extra"]; a: string; b: string; behind?: boolean }) {
+  const ink = { stroke: b, strokeWidth: 4, strokeLinejoin: "round" as const };
+  const sides = [-1, 1];
+  if (behind) {
+    switch (extra) {
+      case "catears":
+        return (
+          <>
+            {sides.map((s) => (
+              <g key={s}>
+                <path d={`M${s * 8},14 Q${s * 18},-24 ${s * 34},-14 Q${s * 36},4 ${s * 30},18 Z`} fill={a} {...ink} />
+                <path d={`M${s * 15},8 Q${s * 21},-12 ${s * 29},-7 Q${s * 30},2 ${s * 27},10 Z`} fill={b} />
+              </g>
+            ))}
+          </>
+        );
+      case "bunnyears":
+        return (
+          <>
+            {sides.map((s) => (
+              <g key={s} transform={`rotate(${s * 12} ${s * 13} 12)`}>
+                <ellipse cx={s * 13} cy={-22} rx={9} ry={27} fill={a} {...ink} />
+                <ellipse cx={s * 13} cy={-20} rx={3.5} ry={18} fill={b} />
+              </g>
+            ))}
+          </>
+        );
+      case "bearears":
+        return (
+          <>
+            {sides.map((s) => (
+              <g key={s}>
+                <circle cx={s * 25} cy={8} r={12} fill={a} {...ink} />
+                <circle cx={s * 25} cy={8} r={5.5} fill={b} />
+              </g>
+            ))}
+          </>
+        );
+      case "horns":
+        return (
+          <>
+            {sides.map((s) => (
+              <path
+                key={s}
+                d={`M${s * 10},12 Q${s * 14},-6 ${s * 30},-20 Q${s * 26},-2 ${s * 24},14 Z`}
+                fill={b}
+                stroke={b}
+                strokeWidth={3}
+                strokeLinejoin="round"
+              />
+            ))}
+          </>
+        );
+      case "antennae":
+        return (
+          <>
+            {sides.map((s) => (
+              <g key={s}>
+                <path d={`M${s * 8},10 Q${s * 10},-10 ${s * 20},-24`} stroke={b} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+                <circle cx={s * 21} cy={-26} r={6} fill={a} {...ink} strokeWidth={3} />
+              </g>
+            ))}
+          </>
+        );
+      default:
+        return null;
+    }
+  }
+
+  switch (extra) {
+    case "halo":
+      return (
+        <g className="fig-crown">
+          <ellipse cx={0} cy={-16} rx={22} ry={6} fill="none" stroke={b} strokeWidth={7} />
+          <ellipse cx={0} cy={-16} rx={22} ry={6} fill="none" stroke={a} strokeWidth={2.5} />
+        </g>
+      );
+    case "partyhat":
+      return (
+        <g transform="rotate(14 4 8)">
+          <path d="M-14,12 L4,-32 L20,12 Q3,17 -14,12 Z" fill={a} {...ink} />
+          <path d="M-6,-6 L12,0 M-10,4 L16,10" stroke={b} strokeWidth={3} strokeLinecap="round" />
+          <circle cx={4} cy={-34} r={6} fill={b} />
+        </g>
+      );
+    case "bow":
+      return (
+        <g transform="translate(-22 10) rotate(-18)">
+          <path d="M0,0 L-15,-10 Q-19,0 -15,10 Z M0,0 L15,-10 Q19,0 15,10 Z" fill={b} stroke={b} strokeWidth={3} strokeLinejoin="round" />
+          <circle cx={0} cy={0} r={4.5} fill={a} stroke={b} strokeWidth={2.4} />
+        </g>
+      );
+    case "flower":
+      return (
+        <g transform="translate(-24 12)">
+          {[0, 72, 144, 216, 288].map((deg) => (
+            <circle
+              key={deg}
+              cx={Math.cos((deg * Math.PI) / 180) * 7}
+              cy={Math.sin((deg * Math.PI) / 180) * 7}
+              r={6}
+              fill={a}
+              stroke={b}
+              strokeWidth={2.4}
+            />
+          ))}
+          <circle cx={0} cy={0} r={4.5} fill={b} />
+        </g>
+      );
+    case "sprout":
+      return (
+        <g>
+          <path d="M0,8 Q-2,-4 2,-14" stroke={b} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <ellipse cx={-7} cy={-15} rx={8} ry={4.5} transform="rotate(-25 -7 -15)" fill={a} stroke={b} strokeWidth={2.6} />
+          <ellipse cx={10} cy={-19} rx={9} ry={5} transform="rotate(20 10 -19)" fill={a} stroke={b} strokeWidth={2.6} />
+        </g>
+      );
+    case "glasses":
+      return (
+        <g fill="none" stroke={b} strokeWidth={3}>
+          <circle cx={-11} cy={38} r={10} />
+          <circle cx={11} cy={38} r={10} />
+          <path d="M-2,37 Q0,34 2,37 M-21,36 L-30,33 M21,36 L30,33" strokeLinecap="round" />
+        </g>
+      );
+    case "earrings":
+      return (
+        <>
+          {sides.map((s) => (
+            <g key={s}>
+              <path d={`M${s * 30},48 v5`} stroke={b} strokeWidth={2.4} strokeLinecap="round" />
+              <circle cx={s * 30} cy={57} r={4} fill={a} stroke={b} strokeWidth={2.4} />
+            </g>
+          ))}
+        </>
+      );
+    case "headphones":
+      return (
+        <>
+          <path d="M-31,40 A31,33 0 0 1 31,40" stroke={b} strokeWidth={6} fill="none" strokeLinecap="round" />
+          {sides.map((s) => (
+            <g key={s}>
+              <ellipse cx={s * 31} cy={44} rx={8} ry={12} fill={b} />
+              <circle cx={s * 31} cy={44} r={3} fill={a} />
+            </g>
+          ))}
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+/* ------------------------------ tails ------------------------------ */
+
+/** Tails stick out to the side from behind the hips (body space). */
+function Tail({ tail, a, b, hipX }: { tail: FigureStyle["tail"]; a: string; b: string; hipX: number }) {
+  const x0 = hipX * 0.5;
+  switch (tail) {
+    case "cat": {
+      const d = `M${x0},176 C${hipX + 34},186 ${hipX + 34},130 ${hipX + 18},112`;
+      return (
+        <g>
+          <path d={d} stroke={b} strokeWidth={16} fill="none" strokeLinecap="round" />
+          <path d={d} stroke={a} strokeWidth={8} fill="none" strokeLinecap="round" />
+        </g>
+      );
+    }
+    case "bunny":
+      return <circle cx={hipX + 6} cy={176} r={12} fill={a} stroke={b} strokeWidth={4} />;
+    case "devil": {
+      const d = `M${x0},178 C${hipX + 30},192 ${hipX + 30},150 ${hipX + 20},134`;
+      const tx = hipX + 20;
+      return (
+        <g>
+          <path d={d} stroke={b} strokeWidth={5} fill="none" strokeLinecap="round" />
+          <path d={`M${tx},122 L${tx - 9},138 L${tx + 9},136 Z`} fill={b} stroke={b} strokeWidth={3} strokeLinejoin="round" />
+        </g>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+/** Two-tone details on the bottoms: stripes on shorts/leggings, pleats on the skirt. */
+function BottomDetail({ bottom, a, hipW, thighX, m }: { bottom: FigureStyle["bottom"]; a: string; hipW: number; thighX: number; m: number }) {
+  const props = { stroke: a, strokeWidth: 2.4, strokeLinecap: "round" as const, fill: "none" };
+  if (bottom === "skirt") {
+    return <path d={`M${-hipW * 0.5},178 l-3,16 M0,180 v17 M${hipW * 0.5},178 l3,16`} {...props} />;
+  }
+  if (bottom === "leggings") {
+    const x = thighX + 9 + 8 * m;
+    return <path d={`M${-x},172 L${-(x + 4)},268 M${x},172 L${x + 4},268`} {...props} />;
+  }
+  const x = thighX + 11 + 9 * m;
+  return <path d={`M${-x},176 l-1,16 M${x},176 l1,16`} {...props} />;
+}
+
 
 function Crown({ a, b, lift }: { a: string; b: string; lift: number }) {
   const y = 2 - lift; // base of the crown, just above the head
@@ -445,6 +878,37 @@ function HeldItem({
             <circle cx={x + 10} cy={y - 18} r={8} fill={b} />
           </g>
           <path d={`M${x + 12},${y - 40} q6,-7 13,-2`} stroke={a} strokeWidth={2.6} fill="none" strokeLinecap="round" />
+        </g>
+      );
+    case "kettlebell":
+      return (
+        <g>
+          <circle cx={x} cy={y - 2} r={10} fill="none" stroke={b} strokeWidth={6} />
+          <circle cx={x} cy={y + 20} r={17} fill={b} />
+          <path d={`M${x - 9},${y + 13} q4,-6 10,-5`} stroke={a} strokeWidth={2.6} strokeLinecap="round" fill="none" />
+        </g>
+      );
+    case "banana":
+      return (
+        <g transform={`rotate(-20 ${x} ${y})`}>
+          <path
+            d={`M${x - 4},${y + 2} Q${x + 2},${y - 34} ${x + 26},${y - 46} Q${x + 14},${y - 20} ${x + 6},${y + 4} Z`}
+            fill={a}
+            stroke={b}
+            strokeWidth={3.5}
+            strokeLinejoin="round"
+          />
+          <circle cx={x + 26} cy={y - 46} r={3} fill={b} />
+          <path d={`M${x + 4},${y - 8} Q${x + 8},${y - 26} ${x + 20},${y - 38}`} stroke={b} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+        </g>
+      );
+    case "burger":
+      return (
+        <g>
+          <path d={`M${x - 20},${y - 24} Q${x},${y - 50} ${x + 20},${y - 24} Z`} fill={a} stroke={b} strokeWidth={3.5} strokeLinejoin="round" />
+          <rect x={x - 22} y={y - 24} width={44} height={9} rx={4.5} fill={b} />
+          <path d={`M${x - 20},${y - 13} h40 Q${x + 18},${y - 4} ${x},${y - 4} Q${x - 18},${y - 4} ${x - 20},${y - 13} Z`} fill={a} stroke={b} strokeWidth={3.5} strokeLinejoin="round" />
+          <path d={`M${x - 8},${y - 36} h2 M${x + 4},${y - 39} h2 M${x - 1},${y - 31} h2`} stroke={b} strokeWidth={2.4} strokeLinecap="round" />
         </g>
       );
     case "trophy":
