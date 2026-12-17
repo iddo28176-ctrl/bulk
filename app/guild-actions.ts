@@ -37,6 +37,18 @@ function readGuildForm(form: FormData) {
   return { name, tag, motto, description, joinMode, flag, error };
 }
 
+const FLAG_TYPES = ["image/webp", "image/jpeg", "image/png"];
+
+/** The flag choice sent with the guild form: "design", or "photo" (+ an optional new file). */
+async function readFlagPhoto(form: FormData) {
+  const source = form.get("flag_source") === "photo" ? "photo" : "design";
+  const file = form.get("flag_photo");
+  if (!(file instanceof File) || file.size === 0) return { source, photo: null as null | { bytes: Buffer; type: string } };
+  if (!FLAG_TYPES.includes(file.type)) return { source, error: "Use a JPG, PNG or WebP image for the flag" };
+  if (file.size > 250_000) return { source, error: "Flag image too large" };
+  return { source, photo: { bytes: Buffer.from(await file.arrayBuffer()), type: file.type } };
+}
+
 const nameTaken = (e: unknown) => e instanceof Error && /guilds_name_lower|duplicate key/.test(e.message);
 
 export async function createGuild(_: FormState, form: FormData): Promise<FormState> {
@@ -44,6 +56,9 @@ export async function createGuild(_: FormState, form: FormData): Promise<FormSta
   if (!user) return { error: "Log in first" };
   const g = readGuildForm(form);
   if (g.error) return { error: g.error };
+  const fp = await readFlagPhoto(form);
+  if (fp.error) return { error: fp.error };
+  if (fp.source === "photo" && !fp.photo) return { error: "Pick a photo for the flag, or switch to Design" };
 
   await ensureSchema();
   const sql = db();
@@ -60,6 +75,9 @@ export async function createGuild(_: FormState, form: FormData): Promise<FormSta
     throw e;
   }
   await addMember(sql, id, user.id, "leader");
+  if (fp.source === "photo" && fp.photo) {
+    await sql`UPDATE guilds SET flag_img = ${fp.photo.bytes}, flag_type = ${fp.photo.type}, flag_updated_at = now() WHERE id = ${id}`;
+  }
   revalidatePath("/", "layout");
   redirect(`/guilds/${id}`);
 }
@@ -72,6 +90,12 @@ export async function updateGuild(guildId: number, _: FormState, form: FormData)
   if (!m || m.guild_id !== guildId || m.role === "member") return { error: "Only the leader or officers can edit the guild" };
   const g = readGuildForm(form);
   if (g.error) return { error: g.error };
+  const fp = await readFlagPhoto(form);
+  if (fp.error) return { error: fp.error };
+  if (fp.source === "photo" && !fp.photo) {
+    const [has] = await sql`SELECT 1 FROM guilds WHERE id = ${guildId} AND flag_img IS NOT NULL`;
+    if (!has) return { error: "Pick a photo for the flag, or switch to Design" };
+  }
   try {
     await sql`
       UPDATE guilds SET name = ${g.name}, tag = ${g.tag}, motto = ${g.motto || null},
@@ -81,11 +105,14 @@ export async function updateGuild(guildId: number, _: FormState, form: FormData)
     if (nameTaken(e)) return { error: "A guild with that name already exists" };
     throw e;
   }
+  if (fp.source === "design") {
+    await sql`UPDATE guilds SET flag_img = NULL, flag_type = NULL, flag_updated_at = NULL WHERE id = ${guildId}`;
+  } else if (fp.photo) {
+    await sql`UPDATE guilds SET flag_img = ${fp.photo.bytes}, flag_type = ${fp.photo.type}, flag_updated_at = now() WHERE id = ${guildId}`;
+  }
   revalidatePath("/", "layout");
   return { ok: "Guild saved" };
 }
-
-const FLAG_TYPES = ["image/webp", "image/jpeg", "image/png"];
 
 export async function uploadGuildFlag(guildId: number, form: FormData): Promise<FormState> {
   const user = await getUser();

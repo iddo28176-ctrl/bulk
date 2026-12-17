@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { getBoard } from "@/lib/stats";
 import { logout } from "../actions";
-import FigureCustomizer from "@/components/FigureCustomizer";
+import FigureCustomizer, { type OwnedCreation } from "@/components/FigureCustomizer";
+import { closetOf, creationsOf } from "@/lib/creations";
 import { AvatarForm, DangerZone, PasswordForm, ProfileForm } from "@/components/SettingsForms";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,22 @@ export default async function SettingsPage() {
   if (!user) redirect("/login");
   const me = (await getBoard()).lifters.find((l) => l.id === user.id);
   if (!me) redirect("/login");
+  const [mine, closet] = await Promise.all([creationsOf(user.id), closetOf(user.id)]);
+  const seen = new Set<number>();
+  const creations: OwnedCreation[] = [];
+  for (const c of [...mine.map((c) => ({ ...c, mine: true })), ...closet.map((c) => ({ ...c, mine: false }))]) {
+    if (!seen.has(c.id)) {
+      seen.add(c.id);
+      creations.push(c);
+    }
+  }
+  // keep anything still worn, even if its creator deleted it
+  for (const c of Object.values(me.parts)) {
+    if (c && !seen.has(c.id)) {
+      seen.add(c.id);
+      creations.push({ ...c, mine: c.ownerId === user.id });
+    }
+  }
 
   return (
     <main className="wrap settings">
@@ -51,7 +68,7 @@ export default async function SettingsPage() {
 
       <section className="card s-figure" id="figure">
         <h2>Your figure</h2>
-        <FigureCustomizer initial={me.figure} weightKg={me.current} heightCm={me.heightCm} goal={me.goal} />
+        <FigureCustomizer creations={creations} initial={me.figure} weightKg={me.current} heightCm={me.heightCm} goal={me.goal} />
       </section>
 
       <section className="card s-pw">

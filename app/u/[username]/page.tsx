@@ -7,6 +7,9 @@ import { LinkSpinner } from "@/components/ui/LinkPending";
 import RankBadge from "@/components/RankBadge";
 import WavingFlag from "@/components/WavingFlag";
 import WeightChart from "@/components/WeightChart";
+import CreationsSection from "@/components/CreationsSection";
+import { closetIds, creationsOf, hiddenIds, useCounts } from "@/lib/creations";
+import { customId, isCustom } from "@/lib/creations-shared";
 import FigureTimeline from "@/components/FigureTimeline";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +26,18 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   const l = lifters.find((x) => x.username.toLowerCase() === decodeURIComponent(username).toLowerCase());
   if (!l) notFound();
   const isMe = viewer?.id === l.id;
+  const creations = await creationsOf(l.id);
+  const [inCloset, hidden, uses] = await Promise.all([
+    viewer ? closetIds(viewer.id) : Promise.resolve(new Set<number>()),
+    viewer && !isMe ? hiddenIds(viewer.id) : Promise.resolve(new Set<number>()),
+    useCounts(creations.map((c) => c.id)),
+  ]);
+  const viewerLifter = viewer ? lifters.find((x) => x.id === viewer.id) : undefined;
+  const wearing = new Set(
+    Object.values(viewerLifter?.figure ?? {})
+      .filter((v): v is `c:${number}` => typeof v === "string" && isCustom(v))
+      .map(customId),
+  );
 
   const weekRank =
     l.weekGain == null
@@ -99,6 +114,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
         <h2>Body {isMe && <Link href="/settings#figure" className="h2-link">customize</Link>}</h2>
         <FigureTimeline
           style={l.figure}
+          parts={l.parts}
           points={l.points}
           heightCm={l.heightCm}
           goal={l.goal}
@@ -134,6 +150,17 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
           />
         )}
       </section>
+
+      <CreationsSection
+        creations={creations}
+        owner={{ name: l.name, figure: l.figure, parts: l.parts, weight: l.current, height: l.heightCm }}
+        isMe={isMe}
+        loggedIn={!!viewer}
+        inCloset={inCloset}
+        hidden={hidden}
+        wearing={wearing}
+        uses={uses}
+      />
 
       <section className="card">
         <h2>Trophy cabinet</h2>

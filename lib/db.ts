@@ -104,6 +104,32 @@ export function ensureSchema(): Promise<void> {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           PRIMARY KEY (guild_id, user_id)
         )`;
+      // User creations: drawn items, poses, animations (v9)
+      await sql`
+        CREATE TABLE IF NOT EXISTS creations (
+          id         SERIAL PRIMARY KEY,
+          owner_id   INT REFERENCES users(id) ON DELETE SET NULL,
+          kind       TEXT NOT NULL,
+          name       TEXT NOT NULL,
+          data       JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          deleted_at TIMESTAMPTZ
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS creations_owner ON creations (owner_id)`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS creation_closet (
+          user_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          creation_id INT NOT NULL REFERENCES creations(id) ON DELETE CASCADE,
+          added_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (user_id, creation_id)
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS creation_hidden (
+          user_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          creation_id INT NOT NULL REFERENCES creations(id) ON DELETE CASCADE,
+          PRIMARY KEY (user_id, creation_id)
+        )`;
       await sql`
         CREATE TABLE IF NOT EXISTS guild_invites (
           guild_id   INT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,

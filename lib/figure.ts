@@ -87,9 +87,13 @@ export type FigureStyle = {
   extra: Extra;
   tail: Tail;
   item: Item;
+  sticker: string; // "none" or a custom creation "c:<id>"
 };
 
-export const FIGURE_KEYS = ["a", "b", "body", "pose", "head", "face", "lashes", "top", "bottom", "extra", "tail", "item"] as const;
+export const FIGURE_KEYS = ["a", "b", "body", "pose", "head", "face", "lashes", "top", "bottom", "extra", "tail", "item", "sticker"] as const;
+
+/** Slots that can hold a user creation ("c:<id>") instead of a preset. */
+export const CUSTOM_SLOTS = ["head", "extra", "face", "item", "tail", "top", "bottom", "sticker", "pose"] as const;
 
 /** Ready-made two-tone palettes: [body, ink]. */
 export const PALETTES: [string, string][] = [
@@ -110,6 +114,10 @@ export const PALETTES: [string, string][] = [
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const pick = <T extends string>(v: unknown, opts: Record<T, string>, d: T): T =>
   typeof v === "string" && v in opts ? (v as T) : d;
+const CUSTOM = /^c:\d{1,9}$/;
+/** Same as pick, but a creation reference "c:<id>" is also allowed. */
+const pickC = <T extends string>(v: unknown, opts: Record<T, string>, d: T): T =>
+  typeof v === "string" && CUSTOM.test(v) ? (v as T) : pick(v, opts, d);
 
 export function defaultFigure(color: string): FigureStyle {
   return {
@@ -125,6 +133,7 @@ export function defaultFigure(color: string): FigureStyle {
     extra: "none",
     tail: "none",
     item: "none",
+    sticker: "none",
   };
 }
 
@@ -137,15 +146,16 @@ export function sanitizeFigure(raw: unknown, color: string): FigureStyle {
     a: typeof r.a === "string" && HEX.test(r.a) ? r.a.toLowerCase() : d.a,
     b: typeof r.b === "string" && HEX.test(r.b) ? r.b.toLowerCase() : d.b,
     body: pick(r.body, BODIES, d.body),
-    pose: pick(r.pose, POSES, d.pose),
-    head: pick(r.head, HEADS, d.head),
-    face: pick(r.face, FACES, d.face),
+    pose: pickC(r.pose, POSES, d.pose),
+    head: pickC(r.head, HEADS, d.head),
+    face: pickC(r.face, FACES, d.face),
     lashes: pick(r.lashes, LASHES, d.lashes),
-    top: pick(r.top, TOPS, d.top),
-    bottom: pick(r.bottom, BOTTOMS, d.bottom),
-    extra: pick(r.extra, EXTRAS, d.extra),
-    tail: pick(r.tail, TAILS, d.tail),
-    item: pick(r.item, ITEMS, d.item),
+    top: pickC(r.top, TOPS, d.top),
+    bottom: pickC(r.bottom, BOTTOMS, d.bottom),
+    extra: pickC(r.extra, EXTRAS, d.extra),
+    tail: pickC(r.tail, TAILS, d.tail),
+    item: pickC(r.item, ITEMS, d.item),
+    sticker: typeof r.sticker === "string" && CUSTOM.test(r.sticker) ? r.sticker : "none",
   };
 }
 
@@ -170,6 +180,7 @@ export function randomFigure(body: Body = "guy"): FigureStyle {
     extra: anyOf(EXTRAS),
     tail: Math.random() < 0.4 ? anyOf(TAILS) : "none",
     item: anyOf(ITEMS),
+    sticker: "none",
   };
 }
 

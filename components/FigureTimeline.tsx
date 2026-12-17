@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import BulkFigure from "./BulkFigure";
+import Figure from "./Figure";
+import type { Parts } from "@/lib/creations-shared";
 import type { FigureStyle } from "@/lib/figure";
 
 /** Scrub through every weigh-in (plus the goal) and watch the figure morph. */
@@ -11,12 +12,14 @@ export default function FigureTimeline({
   heightCm,
   goal,
   crown,
+  parts,
 }: {
   style: FigureStyle;
   points: { date: string; weight: number }[];
   heightCm: number | null;
   goal: number | null;
   crown?: boolean;
+  parts?: Parts;
 }) {
   const steps = [
     ...points.map((p) => ({ label: p.date, weight: p.weight })),
@@ -25,7 +28,7 @@ export default function FigureTimeline({
   const nowIdx = Math.max(0, points.length - 1);
   const [i, setI] = useState(nowIdx);
   if (steps.length === 0) {
-    return <BulkFigure style={style} weightKg={null} heightCm={heightCm} size={260} crown={crown} />;
+    return <Figure style={style} parts={parts} weightKg={null} heightCm={heightCm} size={260} crown={crown} />;
   }
   const cur = steps[Math.min(i, steps.length - 1)];
   const start = steps[0].weight;
@@ -34,7 +37,7 @@ export default function FigureTimeline({
   return (
     <div className="timeline">
       <div className="stage big">
-        <BulkFigure style={style} weightKg={cur.weight} heightCm={heightCm} size={280} crown={crown && i === nowIdx} />
+        <Figure style={style} parts={parts} weightKg={cur.weight} heightCm={heightCm} size={280} crown={crown && i === nowIdx} />
       </div>
       <div className="timeline-info">
         <strong>{cur.weight.toFixed(1)} kg</strong>

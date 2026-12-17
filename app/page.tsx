@@ -9,7 +9,7 @@ import { CardPending } from "@/components/ui/LinkPending";
 import WeightChart from "@/components/WeightChart";
 import LogForm from "@/components/LogForm";
 import Avatar from "@/components/Avatar";
-import BulkFigure from "@/components/BulkFigure";
+import Figure from "@/components/Figure";
 import RankBadge, { ScoreChip } from "@/components/RankBadge";
 import { GuildMark } from "@/components/WavingFlag";
 
@@ -139,8 +139,9 @@ export default async function Home() {
               .map((l) => (
                 <Link key={l.id} href={`/u/${l.username}`} className="plain lineup-item">
                   <CardPending />
-                  <BulkFigure
+                  <Figure
                     style={l.figure}
+                    parts={l.parts}
                     weightKg={l.current}
                     heightCm={l.heightCm}
                     size={190}

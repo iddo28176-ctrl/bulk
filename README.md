@@ -105,3 +105,15 @@ Calculated live from the weigh-ins in `lib/stats.ts`, so past weeks count too. N
   - A weekly guild race uses the average kg gained per member; the top 3 get 3/2/1 guild points each week.
   - Also: a best-guild-this-week banner, a guild race chart, a guild hall of fame and earned badges (Champions, weekly wins, Heavyweights, All in, Goal getters, Big crew, Fresh).
 - Guild stats use current membership, so members bring their history with them.
+
+## Creations (draw your own items, poses and animations)
+- **Draw your own items:** in Settings → Your figure, every drawn category (Hair / hat, On your head, Face, Holding, Tail, Top, Bottom, plus a free **Sticker**) has a **＋ Make your own** chip. It opens a drawing editor right on your figure.
+  - Tools: Body and Ink pens, three sizes, bubble stamps, an eraser, mirror mode, undo/redo and clear.
+  - Drawings are stored as strokes relative to the head, hand, chest, hips or feet, so they follow any pose and fit any body. "Body" and "Ink" recolor to whoever wears them.
+  - Stickers can be attached to the head, chest, back, hips, either hand or either foot, in front of or behind the body.
+- **Poses:** a real skeleton (`lib/rig.ts`). Drag the head, chest, elbows, hands, knees and feet; hands and feet use 2-bone IK, and bent legs squat the body onto the ground. The 4 presets are poses on the same skeleton.
+- **Animations:** 2–5 poses that loop with eased in-betweens, at a slow, normal or fast speed. They play everywhere at about 24 fps, only while visible. People with reduced motion turned on see the first frame.
+- **Sharing:**
+  - Everything appears on your profile under **Creations**. Others can **Use** a creation (add it to their closet), **Wear** it or **Hide** it. The customizer shows Presets, then Mine, then From friends.
+  - Edits update for everyone using a creation. Deletes are soft: people already wearing it keep it.
+  - Limit: 150 creations per person.

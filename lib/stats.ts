@@ -1,6 +1,8 @@
 import { db, ensureSchema } from "./db";
 import { sanitizeFigure, type FigureStyle } from "./figure";
 import { flagDataUri, sanitizeFlag } from "./flag";
+import { creationsById, partsFor, referencedIds } from "./creations";
+import type { Parts } from "./creations-shared";
 
 /** The guild a person belongs to, as shown next to their name. */
 export type GuildRef = { id: number; name: string; tag: string; flagUrl: string; color: string; role: "leader" | "officer" | "member" };
@@ -17,6 +19,7 @@ export type Lifter = {
   goal: number | null;
   heightCm: number | null;
   figure: FigureStyle;
+  parts: Parts; // custom creations this figure wears
   guild: GuildRef | null;
   weekly: Record<string, number>; // finished week start → kg gained that week
   joined: string;
@@ -179,6 +182,7 @@ export async function getBoard(): Promise<Board> {
       bio: u.bio,
       color,
       figure: sanitizeFigure(u.figure, color),
+      parts: {},
       guild: u.g_id ? guildRef(u) : null,
       weekly: {},
       avatarUrl: u.avatar_v ? `/avatar/${u.id}?v=${u.avatar_v}` : null,
@@ -201,6 +205,10 @@ export async function getBoard(): Promise<Board> {
       scoreRank: null,
     };
   });
+
+  // ---- custom creations people are wearing ----
+  const created = await creationsById(lifters.flatMap((l) => referencedIds(l.figure)));
+  for (const l of lifters) l.parts = partsFor(l.figure, created);
 
   // ---- Weekly competition: score every finished week ----
   const thisWeek = sundayOf(todayNum());

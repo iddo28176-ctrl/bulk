@@ -1,4 +1,17 @@
 import type { FigureStyle } from "@/lib/figure";
+import { isCustom, type Drawing, type Parts } from "@/lib/creations-shared";
+import {
+  anchorTransform,
+  bodyFor,
+  flexAmount,
+  headTransform,
+  HEAD_SPACE,
+  POSE_PRESETS,
+  rigFor,
+  rootTransform,
+  upperTransform,
+  type Pose,
+} from "@/lib/rig";
 
 /**
  * Bubbly, gooey two-tone cartoon lifter.
@@ -13,7 +26,6 @@ import type { FigureStyle } from "@/lib/figure";
  * Only two colors are ever used: style.a (body) and style.b (ink).
  */
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 type Bubble = { x: number; y: number; r: number; ry?: number };
@@ -45,6 +57,9 @@ export default function BulkFigure({
   crown = false,
   animate = true,
   title,
+  parts,
+  pose: poseOverride,
+  omit,
 }: {
   style: FigureStyle;
   weightKg: number | null;
@@ -53,96 +68,121 @@ export default function BulkFigure({
   crown?: boolean;
   animate?: boolean;
   title?: string;
+  parts?: Parts; // custom creations the figure wears
+  pose?: Pose; // overrides the style's pose (animations, pose editor)
+  omit?: string; // a slot to leave empty (the drawing editor draws there)
 }) {
   const { a, b } = style;
-  const h = clamp(heightCm ?? 175, 145, 210);
-  const w = weightKg ?? 22 * (h / 100) ** 2;
-  const bmi = w / (h / 100) ** 2;
-  const m = clamp((bmi - 18) / (30 - 18), 0, 1); // 0 = noodle, 1 = balloon tank
-  const hf = clamp(1 + ((h - 175) / 175) * 1.8, 0.78, 1.22); // exaggerated height
+  const body = bodyFor(style.body, weightKg, heightCm);
+  const { m, sw, pecR, pecX, belly, waistR, hipRx, hipRy, thighX } = body;
 
-  // ---------- body bubbles ----------
-  const girl = style.body === "girl";
-  const sw = girl ? 20 + 20 * m : 22 + 24 * m; // shoulder x
-  const pecR = girl ? 14 + 13 * m : 17 + 17 * m; // chest bubbles
-  const pecX = girl ? 7 + 9 * m : 7 + 12 * m;
-  const belly = m > 0.6 ? (m - 0.6) * (girl ? 24 : 30) : 0;
-  const waistR = girl ? 12 + 12 * m + belly : 16 + 14 * m + belly;
-  const hipRx = girl ? 24 + 18 * m : 19 + 15 * m;
-  const hipRy = girl ? 17 + 7 * m : 15 + 6 * m;
-  const thighX = girl ? 13 + 10 * m : 11 + 9 * m;
+  // ---------- pose & skeleton ----------
+  const posePart = isCustom(style.pose) ? parts?.pose : undefined;
+  const pose: Pose =
+    poseOverride ??
+    (posePart?.kind === "pose"
+      ? posePart.data
+      : posePart?.kind === "anim"
+        ? posePart.data.frames[0]
+        : POSE_PRESETS[(style.pose in POSE_PRESETS ? style.pose : "relaxed") as keyof typeof POSE_PRESETS]);
+  const rig = rigFor(body, pose);
+
+  /** The custom drawing worn in a slot (if the slot holds one and it resolved). */
+  const drawn = (slot: keyof Parts) => {
+    if (omit === slot) return undefined;
+    const v = style[slot as keyof FigureStyle] as string;
+    const p = isCustom(v) ? parts?.[slot] : undefined;
+    return p && p.kind !== "pose" && p.kind !== "anim" ? (p.data as Drawing) : undefined;
+  };
+  const slotIsCustom = (slot: keyof FigureStyle) => isCustom(style[slot] as string) || omit === slot;
+  const cHead = drawn("head");
+  const cExtra = drawn("extra");
+  const cFace = drawn("face");
+  const cItem = drawn("item");
+  const cTail = drawn("tail");
+  const cTop = drawn("top");
+  const cBottom = drawn("bottom");
+  const cSticker = drawn("sticker");
+
   // head is its own blob (drawn on top) so it stays round with a neck pinch
   const headB: Bubble[] = [
     { x: 0, y: 36, r: 38 }, // BIG head
     { x: -36, y: 42, r: 10 }, // ears
     { x: 36, y: 42, r: 10 },
   ];
-  const bodyB: Bubble[] = [
-    { x: 0, y: 80, r: (girl ? 9 : 10) + (girl ? 7 : 9) * m }, // neck
+  const torsoB: Bubble[] = [
+    { x: 0, y: 80, r: body.neckR }, // neck
     { x: -pecX, y: 104, r: pecR }, // chest
     { x: pecX, y: 104, r: pecR },
     { x: 0, y: 136 + belly * 0.3, r: waistR }, // belly / waist
-    { x: 0, y: 166, r: hipRx, ry: hipRy }, // hips
   ];
+  const hipsB: Bubble[] = [{ x: 0, y: 166, r: hipRx, ry: hipRy }];
 
-  // arms
-  const flex = style.pose === "flex";
-  const arm = (s: -1 | 1): Key[] => {
-    const pose = style.pose === "wave" ? (s === 1 ? "wave" : "relaxed") : style.pose;
-    const sh = { x: s * sw, y: 92, r: 11 + 13 * m };
-    const bic = (girl ? 8 + 14 * m : 9 + 17 * m) + (flex ? 5 : 0);
-    const fore = girl ? 6 + 9 * m : 7 + 10 * m;
-    const hand = 10 + 5 * m;
-    switch (pose) {
-      case "flex": {
-        const ex = Math.max(sw + 40 + 12 * m, 74); // fists must clear the big head
-        const el = { x: s * ex, y: 100, r: 6 + 5 * m };
-        return [sh, { x: s * (sw + 20 + 6 * m), y: 90 - bic * 0.35, r: bic }, el, { x: s * (ex + 2), y: 76, r: fore }, { x: s * (ex - 2), y: 52, r: hand }];
-      }
-      case "hips": {
-        const el = { x: s * (sw + 28 + 8 * m), y: 128, r: 6 + 5 * m };
-        return [sh, { x: s * (sw + 16 + 4 * m), y: 110, r: bic }, el, { x: s * (sw + 12 + 4 * m), y: 146, r: fore }, { x: s * (sw - 4), y: 158, r: hand }];
-      }
-      case "wave": {
-        const ex = Math.max(sw + 28, 66);
-        const el = { x: s * ex, y: 74, r: 6 + 5 * m };
-        return [sh, { x: s * (sw + 14), y: 82, r: bic }, el, { x: s * (ex + 8), y: 52, r: fore }, { x: s * (ex + 14), y: 28, r: hand }];
-      }
-      default: {
-        const out = sw + 14 + 14 * m; // keep arms off the torso so they read as arms
-        const el = { x: s * (out + 8), y: 134, r: 6 + 5 * m };
-        return [sh, { x: s * (out + 2), y: 112, r: bic }, el, { x: s * (out + 12), y: 156, r: fore }, { x: s * (out + 14), y: 178, r: hand }];
-      }
-    }
+  // arms from the skeleton; the bicep puffs up toward the fold as the elbow bends
+  const arm = (s: 1 | -1) => {
+    const S = s === 1 ? rig.sR : rig.sL;
+    const E = s === 1 ? rig.eR : rig.eL;
+    const H = s === 1 ? rig.hR : rig.hL;
+    const a1 = s === 1 ? pose.ra1 : pose.la1;
+    const a2 = s === 1 ? pose.ra2 : pose.la2;
+    const fx = flexAmount(a1, a2);
+    const bic = body.bicR + 5 * fx;
+    const ux = (E.x - S.x) / body.upperArm;
+    const uy = (E.y - S.y) / body.upperArm;
+    const fdx = (H.x - E.x) / body.foreArm;
+    const fdy = (H.y - E.y) / body.foreArm;
+    const dot = fdx * ux + fdy * uy;
+    let px = fdx - dot * ux;
+    let py = fdy - dot * uy;
+    const pl = Math.hypot(px, py) || 1;
+    px /= pl;
+    py /= pl;
+    const off = bic * 0.38 * fx;
+    const keys: Key[] = [
+      { x: S.x, y: S.y, r: body.shoulderR },
+      { x: (S.x + E.x) / 2 + px * off, y: (S.y + E.y) / 2 + py * off, r: bic },
+      { x: E.x, y: E.y, r: body.elbowR },
+      { x: lerp(E.x, H.x, 0.5), y: lerp(E.y, H.y, 0.5), r: body.foreR },
+      { x: H.x, y: H.y, r: body.handR },
+    ];
+    return { keys, fx };
   };
-  const L = arm(-1);
-  const R = arm(1);
-  const handR = R[R.length - 1];
+  const armR = arm(1);
+  const armL = arm(-1);
+  const L = armL.keys;
+  const R = armR.keys;
 
-  // legs
-  const leg = (s: -1 | 1): Key[] => [
-    { x: s * thighX, y: 178, r: (girl ? 15 : 14) + 13 * m }, // thigh
-    { x: s * (17 + 12 * m), y: 222, r: 9 + 8 * m }, // knee
-    { x: s * (17 + 12 * m), y: 250, r: 10 + 9 * m }, // calf
-    { x: s * (17 + 12 * m), y: 280, r: 8 + 5 * m }, // ankle
+  const leg = (s: 1 | -1): Key[] => {
+    const hip = s === 1 ? rig.hipR : rig.hipL;
+    const k = s === 1 ? rig.kR : rig.kL;
+    const an = s === 1 ? rig.aR : rig.aL;
+    return [
+      { x: hip.x, y: hip.y, r: body.thighR },
+      { x: k.x, y: k.y, r: body.kneeR },
+      { x: lerp(k.x, an.x, 0.45), y: lerp(k.y, an.y, 0.45), r: body.calfR },
+      { x: an.x, y: an.y, r: body.ankleR },
+    ];
+  };
+  const legChains = [...chain(leg(-1)), ...chain(leg(1))];
+  const feet: Bubble[] = [
+    { x: rig.aL.x - 7, y: rig.aL.y + 12, r: body.footR, ry: 10 },
+    { x: rig.aR.x + 7, y: rig.aR.y + 12, r: body.footR, ry: 10 },
   ];
-  const feet: Bubble[] = [-1, 1].map((s) => ({ x: s * (24 + 13 * m), y: 292, r: 17 + 5 * m, ry: 10 }));
 
-  const allBody: Bubble[] = [...bodyB, ...chain(L), ...chain(R), ...chain(leg(-1)), ...chain(leg(1)), ...feet];
+  const upperB: Bubble[] = [...torsoB, ...chain(L), ...chain(R)];
+  const lowerB: Bubble[] = [...hipsB, ...legChains, ...feet];
 
-  // ---------- clothes (ink, melted on top of the body) ----------
+  // ---------- preset clothes (ink, melted on top of the body) ----------
   const hipW = hipRx + 3;
   const shorts: Bubble[] = [
     { x: 0, y: 168, r: hipW, ry: hipRy },
     { x: -(thighX + 1), y: 186, r: 16 + 12 * m },
     { x: thighX + 1, y: 186, r: 16 + 12 * m },
   ];
-  const legChains = [...chain(leg(-1)), ...chain(leg(1))];
   let bottomB: Bubble[] = shorts;
   if (style.bottom === "leggings") {
-    bottomB = [...shorts, ...legChains.filter((c) => c.y < 284).map((c) => ({ ...c, r: c.r + 0.5 }))];
+    bottomB = [...shorts, ...legChains.filter((c) => c.y < rig.aR.y + 4 && c.y < rig.aL.y + 4).map((c) => ({ ...c, r: c.r + 0.5 }))];
   } else if (style.bottom === "skirt") {
-    // a flared, scalloped tennis skirt
     const hem = hipW + 12;
     bottomB = [
       { x: 0, y: 164, r: hipW, ry: hipRy },
@@ -150,26 +190,38 @@ export default function BulkFigure({
       { x: 0, y: 180, r: hipW + 4, ry: hipRy },
     ];
   }
+  if (slotIsCustom("bottom")) bottomB = [];
 
   const chestTop: Bubble[] = [
     { x: -pecX, y: 104, r: pecR + 1 },
     { x: pecX, y: 104, r: pecR + 1 },
   ];
   const torsoTop: Bubble[] = [...chestTop, { x: 0, y: 132, r: waistR + 2 }, { x: 0, y: 150, r: waistR + 1, ry: 12 }];
+  const presetTop = slotIsCustom("top") ? "none" : style.top;
   let topB: Bubble[] = [];
-  if (style.top === "sportsbra") topB = [...chestTop, { x: 0, y: 118, r: sw * 0.85, ry: 7 }];
-  else if (style.top === "tank") topB = torsoTop;
-  else if (style.top === "tee") {
+  if (presetTop === "sportsbra") topB = [...chestTop, { x: 0, y: 118, r: sw * 0.85, ry: 7 }];
+  else if (presetTop === "tank") topB = torsoTop;
+  else if (presetTop === "tee") {
     const sleeves = [L, R].flatMap((k) => [
       { x: k[0].x, y: k[0].y, r: k[0].r + 2 },
       { x: lerp(k[0].x, k[1].x, 0.45), y: lerp(k[0].y, k[1].y, 0.45), r: lerp(k[0].r, k[1].r, 0.45) + 2 },
     ]);
     topB = [...torsoTop, ...sleeves, { x: 0, y: 88, r: sw * 0.7, ry: 10 }];
   }
-  const showChestLine = style.top === "none";
-  const showNavel = style.top === "none" || style.top === "sportsbra";
+  const showChestLine = presetTop === "none" && !cTop;
+  const showNavel = (presetTop === "none" || presetTop === "sportsbra") && !cTop;
 
-  const tallHat = style.head === "mohawk" || style.head === "beanie" || style.head === "cap" || style.head === "bun" || style.head === "afro";
+  const tallHat =
+    !!cHead || !!cExtra || ["mohawk", "beanie", "cap", "bun", "afro"].includes(style.head) || ["partyhat", "bunnyears", "antennae", "catears", "horns"].includes(style.extra);
+  const up = upperTransform(pose);
+  const headT = headTransform(pose);
+  const at = (anchor: string) => anchorTransform(anchor, body, rig, pose);
+  const stickerAnchor = cSticker?.anchor ?? "chest";
+  const stickerBehind = !!cSticker && (cSticker.behind || stickerAnchor === "back");
+  const itemUpright = rig.hR.y < rig.eR.y - 10;
+
+  const bubbles = (bs: Bubble[], fill: string, grow = 0) =>
+    bs.map((c, i) => <ellipse key={i} cx={c.x} cy={c.y} rx={c.r + grow} ry={(c.ry ?? c.r) + grow} fill={fill} />);
 
   return (
     <svg
@@ -181,12 +233,7 @@ export default function BulkFigure({
       aria-label={title ?? "Lifter figure"}
     >
       {title && <title>{title}</title>}
-      <defs>
-        <filter id="goo" filterUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="600">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="6" />
-          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" />
-        </filter>
-      </defs>
+      <FigureDefs />
       {animate && (
         <g className="fig-bubbles">
           {[
@@ -202,115 +249,211 @@ export default function BulkFigure({
           ))}
         </g>
       )}
-      <g transform={`translate(0 300) scale(${hf}) translate(0 -300)`}>
+      <g transform={rootTransform(body, rig)}>
         <g className="fig-body">
+          {/* behind the body: tails and back stickers */}
+          {cTail ? (
+            <g transform={at("hips")}>
+              <DrawingG d={cTail} a={a} b={b} />
+            </g>
+          ) : (
+            !slotIsCustom("tail") && <Tail tail={style.tail} a={a} b={b} hipX={hipRx} />
+          )}
+          {cSticker && stickerBehind && (
+            <g transform={at(stickerAnchor)}>
+              <DrawingG d={cSticker} a={a} b={b} />
+            </g>
+          )}
 
-          <Tail tail={style.tail} a={a} b={b} hipX={hipRx} />
           {/* outline: every bubble a bit bigger, in ink */}
           <g filter="url(#goo)">
-            {allBody.map((c, i) => (
-              <ellipse key={i} cx={c.x} cy={c.y} rx={c.r + INK} ry={(c.ry ?? c.r) + INK} fill={b} />
-            ))}
+            {bubbles(lowerB, b, INK)}
+            <g transform={up}>{bubbles(upperB, b, INK)}</g>
           </g>
           {/* body */}
           <g filter="url(#goo)">
-            {allBody.map((c, i) => (
-              <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.ry ?? c.r} fill={a} />
-            ))}
+            {bubbles(lowerB, a)}
+            <g transform={up}>{bubbles(upperB, a)}</g>
           </g>
+
           {/* bottoms */}
-          <g filter="url(#goo)">
-            {bottomB.map((c, i) => (
-              <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.ry ?? c.r} fill={b} />
-            ))}
-          </g>
-          <BottomDetail bottom={style.bottom} a={a} hipW={hipW} thighX={thighX} m={m} />
-          {/* top */}
-          {topB.length > 0 && (
-            <g filter="url(#goo)">
-              {topB.map((c, i) => (
-                <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.ry ?? c.r} fill={b} />
-              ))}
+          {bottomB.length > 0 && <g filter="url(#goo)">{bubbles(bottomB, b)}</g>}
+          {!slotIsCustom("bottom") && <BottomDetail bottom={style.bottom} a={a} hipW={hipW} thighX={thighX} m={m} />}
+          {cBottom && (
+            <g transform={at("hips")}>
+              <DrawingG d={cBottom} a={a} b={b} />
             </g>
           )}
-          {style.top === "sportsbra" && (
-            <path
-              d={`M${-sw * 0.62},94 L${-pecX * 0.6},${104 - pecR * 0.6} M${sw * 0.62},94 L${pecX * 0.6},${104 - pecR * 0.6}`}
-              stroke={b}
-              strokeWidth={5}
-              strokeLinecap="round"
-            />
-          )}
-          {style.top !== "none" && (
-            <path
-              d={
-                style.top === "sportsbra"
-                  ? `M${-sw * 0.6},119 Q0,123 ${sw * 0.6},119`
-                  : `M${-waistR * 0.8},156 Q0,160 ${waistR * 0.8},156`
-              }
-              stroke={a}
-              strokeWidth={2.4}
-              fill="none"
-              strokeLinecap="round"
-            />
-          )}
-          {style.top === "tee" && (
-            <path d="M-9,86 Q0,94 9,86" stroke={a} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-          )}
-          {/* squiggle details: one soft line under the pecs, belly button */}
-          {showChestLine && (
-            <path
-              d={`M${-pecX - pecR * 0.75},${104 + pecR * 0.55} Q${-pecX},${104 + pecR * 1.05} 0,${104 + pecR * 0.45} Q${pecX},${104 + pecR * 1.05} ${pecX + pecR * 0.75},${104 + pecR * 0.55}`}
-              stroke={b}
-              strokeWidth={3.2}
-              fill="none"
-              strokeLinecap="round"
-            />
-          )}
-          {showNavel && <ellipse cx={0} cy={140 + belly * 0.5} rx={2.6} ry={3.4} fill={b} />}
-          {flex && (
-            <>
-              {[L, R].map((k, i) => (
-                <path
-                  key={i}
-                  d={`M${k[1].x - k[1].r * 0.45},${k[1].y - k[1].r * 0.15} q${k[1].r * 0.45},${-k[1].r * 0.4} ${k[1].r * 0.9},0`}
-                  stroke={b}
-                  strokeWidth={2.6}
-                  fill="none"
-                  strokeLinecap="round"
-                />
-              ))}
-            </>
+
+          <g transform={up}>
+            {/* top */}
+            {topB.length > 0 && <g filter="url(#goo)">{bubbles(topB, b)}</g>}
+            {presetTop === "sportsbra" && (
+              <path
+                d={`M${-sw * 0.62},94 L${-pecX * 0.6},${104 - pecR * 0.6} M${sw * 0.62},94 L${pecX * 0.6},${104 - pecR * 0.6}`}
+                stroke={b}
+                strokeWidth={5}
+                strokeLinecap="round"
+              />
+            )}
+            {presetTop !== "none" && (
+              <path
+                d={presetTop === "sportsbra" ? `M${-sw * 0.6},119 Q0,123 ${sw * 0.6},119` : `M${-waistR * 0.8},156 Q0,160 ${waistR * 0.8},156`}
+                stroke={a}
+                strokeWidth={2.4}
+                fill="none"
+                strokeLinecap="round"
+              />
+            )}
+            {presetTop === "tee" && <path d="M-9,86 Q0,94 9,86" stroke={a} strokeWidth={2.4} fill="none" strokeLinecap="round" />}
+            {showChestLine && (
+              <path
+                d={`M${-pecX - pecR * 0.75},${104 + pecR * 0.55} Q${-pecX},${104 + pecR * 1.05} 0,${104 + pecR * 0.45} Q${pecX},${104 + pecR * 1.05} ${pecX + pecR * 0.75},${104 + pecR * 0.55}`}
+                stroke={b}
+                strokeWidth={3.2}
+                fill="none"
+                strokeLinecap="round"
+              />
+            )}
+            {showNavel && <ellipse cx={0} cy={140 + belly * 0.5} rx={2.6} ry={3.4} fill={b} />}
+            {[armL, armR].map(
+              ({ keys: k, fx }, i) =>
+                fx > 0.5 && (
+                  <path
+                    key={i}
+                    d={`M${k[1].x - k[1].r * 0.45},${k[1].y - k[1].r * 0.15} q${k[1].r * 0.45},${-k[1].r * 0.4} ${k[1].r * 0.9},0`}
+                    stroke={b}
+                    strokeWidth={2.6}
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                ),
+            )}
+          </g>
+          {cTop && (
+            <g transform={at("chest")}>
+              <DrawingG d={cTop} a={a} b={b} />
+            </g>
           )}
 
           {/* held item, in front of the hand */}
-          <HeldItem item={style.item} x={handR.x} y={handR.y} a={a} b={b} upright={style.pose === "flex" || style.pose === "wave"} />
+          {cItem ? (
+            <g transform={at("rhand")}>
+              <DrawingG d={cItem} a={a} b={b} />
+            </g>
+          ) : (
+            !slotIsCustom("item") && (
+              <g transform={up}>
+                <HeldItem item={style.item} x={rig.hR.x} y={rig.hR.y} a={a} b={b} upright={itemUpright} />
+              </g>
+            )
+          )}
 
           {/* ears / horns / antennae poke out from behind the head */}
-          <g transform="translate(0 36) scale(1.22) translate(0 -38)">
-            <Extra extra={style.extra} a={a} b={b} behind />
-          </g>
+          {!slotIsCustom("extra") && (
+            <g transform={`${headT} ${HEAD_SPACE}`}>
+              <Extra extra={style.extra} a={a} b={b} behind />
+            </g>
+          )}
           {/* the head blob */}
-          <g filter="url(#goo)">
-            {headB.map((c, i) => (
-              <ellipse key={i} cx={c.x} cy={c.y} rx={c.r + INK} ry={c.r + INK} fill={b} />
-            ))}
+          <g transform={headT}>
+            <g filter="url(#goo)">{bubbles(headB, b, INK)}</g>
+            <g filter="url(#goo)">{bubbles(headB, a)}</g>
+            {/* face, hair and crown scaled up with the big head */}
+            <g transform={HEAD_SPACE}>
+              {!slotIsCustom("face") && <Face face={style.face} a={a} b={b} lashes={style.lashes === "yes"} />}
+              {!slotIsCustom("head") && <Hair head={style.head} a={a} b={b} />}
+              {!slotIsCustom("extra") && <Extra extra={style.extra} a={a} b={b} />}
+            </g>
           </g>
-          <g filter="url(#goo)">
-            {headB.map((c, i) => (
-              <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.r} fill={a} />
-            ))}
-          </g>
-          {/* face, hair and crown scaled up with the big head */}
-          <g transform="translate(0 36) scale(1.22) translate(0 -38)">
-            <Face face={style.face} a={a} b={b} lashes={style.lashes === "yes"} />
-            <Hair head={style.head} a={a} b={b} />
-            <Extra extra={style.extra} a={a} b={b} />
-            {crown && <Crown a={a} b={b} lift={tallHat ? 26 : 0} />}
-          </g>
+          {cFace && (
+            <g transform={at("head")}>
+              <DrawingG d={cFace} a={a} b={b} />
+            </g>
+          )}
+          {cHead && (
+            <g transform={at("head")}>
+              <DrawingG d={cHead} a={a} b={b} />
+            </g>
+          )}
+          {cExtra && (
+            <g transform={at("head")}>
+              <DrawingG d={cExtra} a={a} b={b} />
+            </g>
+          )}
+          {crown && (
+            <g transform={`${headT} ${HEAD_SPACE}`}>
+              <Crown a={a} b={b} lift={tallHat ? 26 : 0} />
+            </g>
+          )}
+          {cSticker && !stickerBehind && (
+            <g transform={at(stickerAnchor)}>
+              <DrawingG d={cSticker} a={a} b={b} />
+            </g>
+          )}
         </g>
       </g>
     </svg>
+  );
+}
+
+/** Filters used by the figure and by drawings. Identical everywhere, so duplicate ids are harmless. */
+export function FigureDefs() {
+  return (
+    <defs>
+      <filter id="goo" filterUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="600">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="6" />
+        <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" />
+      </filter>
+      {/* a gentler melt for hand-drawn lines, so thin strokes survive */}
+      <filter id="goo2" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="1.6" />
+        <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 16 -6" />
+      </filter>
+    </defs>
+  );
+}
+
+/** Smooth path through a flat [x,y,x,y…] point list. */
+export function strokePath(p: number[]) {
+  if (p.length <= 2) return `M${p[0]},${p[1]} l0.01,0`;
+  let d = `M${p[0]},${p[1]}`;
+  for (let i = 2; i < p.length - 2; i += 2) {
+    const mx = (p[i] + p[i + 2]) / 2;
+    const my = (p[i + 1] + p[i + 3]) / 2;
+    d += ` Q${p[i]},${p[i + 1]} ${mx},${my}`;
+  }
+  d += ` L${p[p.length - 2]},${p[p.length - 1]}`;
+  return d;
+}
+
+/**
+ * A user drawing, in the wearer's two tones: an ink outline pass underneath,
+ * then the strokes in their tone, both gently melted so they look bubbly.
+ */
+export function DrawingG({ d, a, b, outline = true }: { d: Drawing; a: string; b: string; outline?: boolean }) {
+  const tone = (c: "a" | "b") => (c === "a" ? a : b);
+  const draw = (fillFor: (c: "a" | "b") => string, grow: number) =>
+    d.items.map((it, i) =>
+      it.t === "s" ? (
+        <path
+          key={i}
+          d={strokePath(it.p)}
+          stroke={fillFor(it.c)}
+          strokeWidth={it.w + grow * 2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      ) : (
+        <circle key={i} cx={it.x} cy={it.y} r={it.r + grow} fill={fillFor(it.c)} />
+      ),
+    );
+  return (
+    <g>
+      {outline && <g filter="url(#goo2)">{draw(() => b, 2.6)}</g>}
+      <g filter="url(#goo2)">{draw(tone, 0)}</g>
+    </g>
   );
 }
 

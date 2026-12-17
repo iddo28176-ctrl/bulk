@@ -6,7 +6,7 @@ import { getWorkout, isPast, RSVP_OPTIONS, whenLabel, dateBadge } from "@/lib/wo
 import { DeleteWorkoutButton } from "@/components/WorkoutDelete";
 import Avatar from "@/components/Avatar";
 import { GuildMark } from "@/components/WavingFlag";
-import BulkFigure from "@/components/BulkFigure";
+import Figure from "@/components/Figure";
 import RsvpButtons from "@/components/RsvpButtons";
 import { rsvpSummary } from "@/components/WorkoutCard";
 
@@ -81,7 +81,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
           <div className="lineup squad">
             {goingPeople.map((p) => (
               <Link key={p.id} href={`/u/${p.username}`} className="plain lineup-item">
-                <BulkFigure style={p.figure} weightKg={p.current} heightCm={p.heightCm} size={150} />
+                <Figure style={p.figure} parts={p.parts} weightKg={p.current} heightCm={p.heightCm} size={150} />
                 <span className="lineup-name">
                   {p.name} <GuildMark guild={p.guild} />
                 </span>

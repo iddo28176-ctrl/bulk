@@ -93,7 +93,7 @@ export default async function GuildsPage() {
           </section>
         </Link>
       ) : user ? (
-        <details className="card post-box" open={guilds.length === 0}>
+        <details className="card post-box guild-form-card" open={guilds.length === 0}>
           <summary>
             <span className="plus">＋</span> Found a guild
           </summary>

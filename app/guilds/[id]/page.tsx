@@ -16,7 +16,7 @@ import {
 import WavingFlag from "@/components/WavingFlag";
 import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
-import BulkFigure from "@/components/BulkFigure";
+import Figure from "@/components/Figure";
 import RankBadge from "@/components/RankBadge";
 import WeightChart from "@/components/WeightChart";
 import { InvitePicker } from "@/components/GuildClient";
@@ -144,7 +144,7 @@ export default async function GuildPage({ params }: { params: Promise<{ id: stri
             {g.members.map((m) => (
               <Link key={m.id} href={`/u/${m.username}`} className="plain lineup-item">
                 <CardPending />
-                <BulkFigure style={m.figure} weightKg={m.current} heightCm={m.heightCm} size={170} crown={m.guild?.role === "leader"} />
+                <Figure style={m.figure} parts={m.parts} weightKg={m.current} heightCm={m.heightCm} size={170} crown={m.guild?.role === "leader"} />
                 <span className="lineup-name">{m.name}</span>
                 <span className="lineup-sub">{ROLE[m.guild!.role]}</span>
               </Link>
